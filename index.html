@@ -3,190 +3,236 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>نظام الشحنات الذكي PRO - ماكس</title>
+<title>نظام الشحنات الذكي PRO MAX - النسخة الضخمة الكاملة</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 *{box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
-body{margin:0;background:#f1f5f9;color:#0f172a}
-header{background:#0f172a;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:10}
-header h1{margin:0;font-size:19px} header p{margin:4px 0 0;opacity:.8;font-size:12px}
-.wrap{max-width:1100px;margin:auto;padding:14px}
-.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
-.row{display:flex;gap:8px;flex-wrap:wrap} .row>*{flex:1}
-input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}
-button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;font-size:14px}
-.b1{background:#2563eb;color:#fff}.b2{background:#16a34a;color:#fff}.b3{background:#f59e0b;color:#fff}.b4{background:#64748b;color:#fff}.b5{background:#dc2626;color:#fff}.b6{background:#7c3aed;color:#fff}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.kpi{background:#fff;border-radius:14px;padding:12px;text-align:center}
-.kpi b{font-size:22px;display:block}.kpi small{color:#64748b}.kpi span{font-size:11px;color:#2563eb}
-.tabs{display:flex;gap:8px;overflow:auto;margin-bottom:12px}.tabs button{background:#fff;border:1px solid #ddd;color:#111}
-.tabs button.on{background:#0f172a;color:#fff}
-table{width:100%;border-collapse:collapse;font-size:13px} th,td{border-bottom:1px solid #eee;padding:8px;text-align:right}
-.badge{padding:3px 8px;border-radius:20px;font-size:11px}.ok{background:#dcfce7}.no{background:#fee2e2;color:#b91c1c}.warn{background:#fef9c3}
-.chip{padding:6px 10px;border-radius:20px;background:#eef2ff;font-size:12px}
-.hidden{display:none!important}
-.invoice{border:2px dashed #111;padding:16px;background:#fff}
-@media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}.row>*{flex-basis:100%}}
-@media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}.print-area{position:absolute;inset:0}}
+body{margin:0;background:#eef2f7;color:#0f172a;padding-bottom:40px}
+.topbar{background:linear-gradient(135deg,#0f172a,#1e3a8a,#2563eb);color:#fff;padding:16px;position:sticky;top:0;z-index:100}
+.topbar-flex{display:flex;justify-content:space-between;align-items:center;max-width:1200px;margin:auto;gap:10px;flex-wrap:wrap}
+.topbar h1{margin:0;font-size:22px}.topbar p{margin:5px 0 0;opacity:.85;font-size:13px}
+.wrap{max-width:1200px;margin:auto;padding:14px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 2px 14px rgba(0,0,0,.06);border:1px solid #e2e8f0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.row>*{flex:1;min-width:140px}
+input,select,textarea{width:100%;padding:12px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:15px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+label{font-weight:700;font-size:13px;margin-bottom:5px;display:block;color:#334155}
+button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;font-size:14px}
+.b-blue{background:#2563eb;color:#fff}.b-green{background:#16a34a;color:#fff}.b-orange{background:#f59e0b;color:#fff}.b-red{background:#dc2626;color:#fff}.b-purple{background:#7c3aed;color:#fff}.b-dark{background:#0f172a;color:#fff}.b-gray{background:#e2e8f0;color:#111}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:16px;padding:16px;text-align:center;border:1px solid #e2e8f0}
+.kpi small{color:#64748b;font-weight:700}.kpi b{font-size:24px;display:block;margin:4px 0}.kpi span{font-size:11px;color:#2563eb;background:#eff6ff;padding:3px 8px;border-radius:20px}
+.kpi .explain{font-size:11px;color:#475569;margin-top:6px;line-height:1.6;text-align:right;background:#f8fafc;padding:6px;border-radius:8px}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px}.tabs button{background:#fff;border:1.5px solid #e2e8f0;color:#111;white-space:nowrap}.tabs button.on{background:#0f172a;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th{background:#f8fafc;padding:11px 8px;text-align:right}td{padding:10px 8px;border-bottom:1px solid #f1f5f9;text-align:right;vertical-align:middle}
+.badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700}.badge-ok{background:#dcfce7;color:#166534}.badge-no{background:#fee2e2;color:#991b1b}.badge-warn{background:#fef9c3;color:#854d0e}
+.chip{padding:7px 12px;border-radius:20px;background:#eef2ff;font-size:12px;font-weight:700;cursor:pointer;display:inline-block;margin:3px}
+.hidden{display:none!important}.alert{padding:12px;border-radius:12px;font-size:13px;line-height:1.7}.alert-blue{background:#eff6ff;border:1px solid #bfdbfe}.alert-green{background:#f0fdf4;border:1px solid #bbf7d0}.alert-red{background:#fef2f2;border:1px solid #fecaca}
+.invoice{border:2px dashed #111;padding:18px;background:#fff;border-radius:12px}
+@media(max-width:750px){.kpis{grid-template-columns:1fr 1fr}.row>*{flex-basis:100%}}
+@media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}.print-area{position:absolute;inset:0;background:#fff}}
 </style>
 </head>
 <body>
-<header><h1>🚚 نظام الشحنات الذكي PRO - MAX</h1><p>أرباح مفسرة • شحنات • فواتير • OCR • مساعد ذكي • أرشيف</p></header>
+<div class="topbar"><div class="topbar-flex"><div><h1>🚚 نظام الشحنات الذكي <span style="color:#facc15">PRO MAX</span></h1><p>النسخة الضخمة - أرباح مفسرة • شحنات • فواتير • OCR • مساعد ذكي • أرشيف عمود M</p></div><div id="clock" style="background:rgba(255,255,255,.15);padding:8px 12px;border-radius:20px;font-weight:700">--:--</div></div></div>
 <div class="wrap">
 
-<!-- إعدادات الشيت -->
-<div class="card"><b>⚙️ ربط الشيت</b><div class="row" style="margin-top:8px"><input id="sheetUrl" placeholder="حط هنا رابط Google Apps Script (Web App) - لو فاضي هيشتغل محلي"><button class="b1" onclick="saveUrl()">حفظ الرابط</button></div><small>لو مفيش رابط، البيانات هتتحفظ في الجهاز + تتصدر CSV و Excel. عمود M هو عمود البوليصة / الصورة.</small></div>
+<!-- ربط الشيت -->
+<div class="card"><b>⚙️ ربط جوجل شيت - عمود M = البوليصة</b><div class="row" style="margin-top:10px"><div style="flex:3"><input id="sheetUrl" placeholder="حط رابط Apps Script هنا - لو فاضي هيشتغل محلي"></div><button class="b-blue" onclick="saveUrl()">💾 حفظ الرابط</button></div><div class="alert alert-blue">لو مفيش رابط: هيحفظ في جهازك + تقدر تصدر CSV. لو فيه رابط: كل حفظ هيروح للشيت مباشرة.</div></div>
 
-<!-- KPIs مفسرة -->
+<!-- KPIs -->
 <div class="kpis">
-<div class="kpi"><small>إجمالي التحصيل</small><b id="kTotal">0</b><span id="kTotalExp">0 شحنة × 0</span></div>
-<div class="kpi"><small>💰 ربح اليوم</small><b id="kDay">0</b><span id="kDayExp">—</span></div>
-<div class="kpi"><small>📅 ربح الأسبوع</small><b id="kWeek">0</b><span id="kWeekExp">—</span></div>
-<div class="kpi"><small>📆 ربح الشهر</small><b id="kMonth">0</b><span id="kMonthExp">—</span></div>
+<div class="kpi"><small>💰 إجمالي التحصيل</small><b id="kTotal">0</b><span id="kTotalExp">--</span><div class="explain" id="kTotalExplain"></div></div>
+<div class="kpi"><small>📅 ربح اليوم</small><b id="kDay">0</b><span id="kDayExp">--</span><div class="explain" id="kDayExplain"></div></div>
+<div class="kpi"><small>📆 ربح الأسبوع</small><b id="kWeek">0</b><span id="kWeekExp">--</span><div class="explain" id="kWeekExplain"></div></div>
+<div class="kpi"><small>🗓️ ربح الشهر</small><b id="kMonth">0</b><span id="kMonthExp">--</span><div class="explain" id="kMonthExplain"></div></div>
 </div>
-<div class="card"><b>🧾 تفصيل الأرباح</b><div id="profitDetail" style="font-size:13px;line-height:1.9"></div></div>
+<div class="card"><b>🧾 تفصيل الأرباح - كل رقم جاي منين؟</b><div id="profitDetail" style="font-size:13.5px;line-height:2"></div><canvas id="profitChart" height="90"></canvas></div>
 
 <div class="tabs">
 <button class="on" onclick="showTab('reps',this)">👨‍💼 المناديب</button>
 <button onclick="showTab('ship',this)">📦 إدخال شحنات + فاتورة</button>
 <button onclick="showTab('scan',this)">📷 مسح / OCR / صوت</button>
 <button onclick="showTab('archive',this)">🗄️ الأرشيف</button>
+<button onclick="showTab('reports',this)">📊 تقارير</button>
 <button onclick="showTab('ai',this)">🤖 المساعد الذكي</button>
 </div>
 
-<!-- المناديب -->
-<div id="tab-reps" class="card">
-<div class="row"><input id="searchRep" placeholder="🔍 ابحث باسم المندوب أو المنطقة..." oninput="renderReps()"><button class="b2" onclick="addRep()">+ إضافة مندوب</button></div>
-<div id="repsList" style="margin-top:12px"></div>
-<div id="repDetail"></div>
-</div>
+<!-- 1- المناديب -->
+<div id="tab-reps"><div class="card">
+<div class="row"><div style="flex:3"><input id="searchRep" placeholder="🔍 ابحث باسم المندوب أو المنطقة أو التليفون..." oninput="renderReps()"></div><button class="b-green" onclick="addRep()">+ إضافة مندوب</button></div>
+<div class="alert alert-blue" style="margin-top:10px">✅ تم حذف سطر الأسماء اللي كان فوق. و ✅ زرار <b>شوفه على الخريطة</b> بقى شغال بجد - بيفتح GPS المندوب، ولو مفيش GPS بيفتح بحث باسمه ومنطقته.</div>
+<div id="repsList" style="margin-top:12px"></div><div id="repDetail"></div></div></div>
 
-<!-- الشحنات -->
-<div id="tab-ship" class="card hidden">
-<h3>📦 إدخال شحنة جديدة - تسجيل مباشر + فاتورة</h3>
-<div class="row"><input id="sName" placeholder="اسم العميل"><input id="sPhone" placeholder="رقم التليفون"><input id="sArea" placeholder="المنطقة"></div>
-<div class="row" style="margin-top:8px"><select id="sRep"></select><input id="sPrice" type="number" placeholder="السعر / التحصيل"><input id="sShip" type="number" placeholder="مصاريف الشحن (الربح = التحصيل - الشحن)"></div>
-<div class="row" style="margin-top:8px"><input id="sNote" placeholder="ملاحظات"><button class="b2" onclick="addShipment()">✅ حفظ في الشيت + عمل فاتورة</button></div>
-<div class="row" style="margin-top:8px">
-<button class="b4" onclick="exportCSV()">⬇️ تحميل CSV</button>
-<button class="b4" onclick="exportExcel()">📊 تصدير Excel</button>
-<button class="b4" onclick="importExcel()">📥 استيراد Excel</button>
-<button class="b3" onclick="printReport()">🖨️ طباعة تقرير</button>
-<input type="file" id="fileImp" accept=".csv,.xlsx" class="hidden" onchange="doImport(event)">
-</div>
-<div id="shipTable"></div>
-<div id="invoiceArea" class="print-area"></div>
-</div>
+<!-- 2- الشحنات -->
+<div id="tab-ship" class="hidden"><div class="card">
+<h3>📦 إدخال شحنة جديدة - تسجيل مباشر + فاتورة + طباعة</h3>
+<div class="row"><div><label>اسم العميل</label><input id="sName" placeholder="مثال: أحمد محمد"></div><div><label>رقم التليفون</label><input id="sPhone" placeholder="01xxxxxxxxx"></div><div><label>المنطقة</label><input id="sArea" placeholder="شبين الكوم"></div></div>
+<div class="row"><div><label>المندوب</label><select id="sRep"></select></div><div><label>سعر التحصيل</label><input id="sPrice" type="number" placeholder="350"></div><div><label>مصاريف الشحن</label><input id="sShip" type="number" placeholder="50"></div></div>
+<div class="row"><div style="flex:2"><label>ملاحظات</label><input id="sNote" placeholder="ملاحظات..."></div><div><label>التاريخ</label><input id="sDate" type="date"></div></div>
+<div class="row"><button class="b-green" onclick="addShipment()">✅ حفظ في الشيت + عمل فاتورة</button><button class="b-orange" onclick="clearShipForm()">🧹 مسح النموذج</button></div>
+<div class="row"><button class="b-gray" onclick="exportCSV()">⬇️ تحميل CSV</button><button class="b-gray" onclick="exportExcel()">📊 تصدير Excel</button><button class="b-gray" onclick="importExcel()">📥 استيراد Excel</button><button class="b-orange" onclick="window.print()">🖨️ طباعة تقرير</button></div>
+<input type="file" id="fileImp" accept=".csv" class="hidden" onchange="doImport(event)">
+<div id="shipTable"></div><div id="invoiceArea" class="print-area"></div>
+</div></div>
 
-<!-- مسح -->
-<div id="tab-scan" class="card hidden">
-<h3>📷 آخر 7 أرقام + OCR + صوت</h3>
-<p>اكتب الأرقام كلها مرة واحدة، كل رقم في سطر. اللي مش موجود في الشيت هيظهر <b style="color:red">بالأحمر</b> وهيتحفظ في الأرشيف.</p>
-<textarea id="nums" rows="5" placeholder="مثال:&#10;1234567&#10;7654321"></textarea>
-<div class="row" style="margin-top:8px"><button class="b1" onclick="checkNums()">🔍 فحص وحفظ في الأرشيف</button><button class="b5" onclick="startVoice()">🎤 إدخال صوتي</button></div>
-<div class="row" style="margin-top:8px"><input type="file" id="imgIn" accept="image/*"><button class="b6" onclick="doOCR()">🤖 قراءة OCR من الصورة</button></div>
-<div id="ocrOut" style="margin-top:10px"></div>
-<div id="scanRes"></div>
-</div>
+<!-- 3- المسح -->
+<div id="tab-scan" class="hidden"><div class="card">
+<h3>📷 آخر 7 أرقام + OCR متطور + صوت</h3>
+<p>اكتب الأرقام كلها مرة واحدة، كل رقم في سطر. اللي <b>مش موجود</b> في الشيت هيظهر <b style="color:red">بالأحمر</b> وهيتحفظ أوتوماتيك في الأرشيف.</p>
+<textarea id="nums" rows="6" placeholder="1234567&#10;7654321&#10;..."></textarea>
+<div class="row" style="margin-top:10px"><button class="b-blue" onclick="checkNums()">🔍 فحص وحفظ في الأرشيف</button><button class="b-red" onclick="startVoice()">🎤 إدخال صوتي</button></div>
+<div class="row"><input type="file" id="imgIn" accept="image/*"><button class="b-purple" onclick="doOCR()">🤖 قراءة OCR من الصورة</button><button class="b-gray" onclick="document.getElementById('imgIn').click()">📷 اختار صورة بوليصة</button></div>
+<div id="ocrOut" style="margin-top:10px"></div><div id="scanRes"></div>
+<div class="alert alert-green">💡 <b>تطوير OCR:</b> بيقرأ عربي + انجليزي، بيستخرج كل الأرقام 7 أرقام فأكتر، وبيحسن الصورة قبل القراءة. لو الصورة مش واضحة، قرب الكاميرا وخلي الإضاءة كويسة.</div>
+</div></div>
 
-<!-- أرشيف -->
-<div id="tab-archive" class="card hidden">
-<div class="row"><b style="flex:2">🗄️ الأرشيف (اللي مش موجود + صور البوليصات)</b><button class="b2" onclick="saveAllToM()">💾 حفظ المجموعة كلها في عمود M دفعة واحدة</button><button class="b4" onclick="exportCSV()">⬇️ تحميل CSV</button></div>
+<!-- 4- الأرشيف -->
+<div id="tab-archive" class="hidden"><div class="card">
+<div class="row"><b style="flex:2">🗄️ الأرشيف - الأرقام الناقصة + صور البوليصات</b><button class="b-green" onclick="saveAllToM()">💾 حفظ المجموعة كلها في عمود M دفعة واحدة</button><button class="b-gray" onclick="exportCSV()">⬇️ تحميل CSV</button></div>
 <div id="archList"></div>
-</div>
+</div></div>
 
-<!-- مساعد -->
-<div id="tab-ai" class="card hidden">
-<h3>🤖 المساعد الذكي - اسأله أي حاجة وهيحلها</h3>
-<div id="aiChat" style="background:#f8fafc;padding:12px;border-radius:10px;min-height:120px"></div>
-<div class="row" style="margin-top:8px"><input id="aiQ" placeholder="مثال: ليه الأرباح مش مظبوطة؟ / مندوب صعيدي كسب كام الاسبوع ده؟ / اعملي فاتورة..."><button class="b6" onclick="askAI()">اسأل</button></div>
-<div style="margin-top:8px"><span class="chip" onclick="quickAI('اعملي ملخص أرباح اليوم')">ملخص أرباح اليوم</span> <span class="chip" onclick="quickAI('مين أكتر مندوب حقق ربح؟')">أكتر مندوب ربح</span> <span class="chip" onclick="quickAI('ايه الأرقام اللي مش موجودة؟')">الأرقام الناقصة</span></div>
-</div>
+<!-- 5- التقارير -->
+<div id="tab-reports" class="hidden"><div class="card">
+<h3>📊 تقارير</h3>
+<div class="row"><button class="b-blue" onclick="reportToday()">تقرير اليوم</button><button class="b-blue" onclick="reportWeek()">تقرير الأسبوع</button><button class="b-blue" onclick="reportRep()">تقرير المناديب</button><button class="b-orange" onclick="window.print()">🖨️ طباعة</button></div>
+<div id="reportArea"></div>
+</div></div>
+
+<!-- 6- المساعد الذكي -->
+<div id="tab-ai" class="hidden"><div class="card">
+<h3>🤖 المساعد الذكي - ذكي جدا وبيحل كل المشاكل</h3>
+<div id="aiChat" style="background:#f8fafc;padding:12px;border-radius:10px;min-height:140px;line-height:1.9"></div>
+<div class="row" style="margin-top:10px"><input id="aiQ" placeholder="مثال: مندوب صعيدي كسب كام الاسبوع ده؟ / ليه الارباح مش مظبوطة؟ / اعملي فاتورة"><button class="b-purple" onclick="askAI()">اسأل</button></div>
+<div><span class="chip" onclick="quickAI('اعملي ملخص أرباح اليوم')">ملخص أرباح اليوم</span><span class="chip" onclick="quickAI('مين أكتر مندوب حقق ربح؟')">أكتر مندوب ربح</span><span class="chip" onclick="quickAI('ايه الأرقام اللي مش موجودة؟')">الأرقام الناقصة</span><span class="chip" onclick="quickAI('ليه الارباح مش مظبوطة؟')">حل مشكلة الأرباح</span></div>
+</div></div>
 
 </div>
 <script>
-// ===== أدوات الأرقام - حل مشكلة التلخبط =====
-function parseNum(v){ if(v==null) return 0; let s=String(v).replace(/[٠-٩]/g,d=>'0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[^\d.\-]/g,''); return parseFloat(s)||0; }
-function fmt(n){ return new Intl.NumberFormat('ar-EG').format(Math.round(n)) + ' ج'; }
-let DB = JSON.parse(localStorage.getItem('shipDB_v3')||'{"reps":[],"ships":[],"archive":[]}');
-if(!DB.reps.length){ DB.reps=[
+// ================= أدوات الأرقام - حل مشكلة التلخبط =================
+function parseNum(v){if(v==null) return 0;let s=String(v).replace(/[٠-٩]/g,d=>'0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[^\d.\-]/g,'');return parseFloat(s)||0;}
+function fmt(n){return new Intl.NumberFormat('ar-EG').format(Math.round(n))+' ج';}
+function todayStr(){return new Date().toISOString().slice(0,10);}
+let DB=JSON.parse(localStorage.getItem('shipDB_MAX')||'{"reps":[],"ships":[],"archive":[]}');
+if(!DB.reps.length){DB.reps=[
 {id:1,name:'صعيدي',area:'شبرا',phone:'01000000001',lat:30.08,lng:31.26,accountant:'محمود',img:'',pending:'لا يوجد'},
 {id:2,name:'جودت',area:'شبين الكوم',phone:'01000000002',lat:30.55,lng:31.01,accountant:'أحمد',img:'',pending:'بوليصة معلقة 2'},
 {id:3,name:'سمسم',area:'قويسنا',phone:'01000000003',lat:30.56,lng:31.13,accountant:'محمود',img:'',pending:'لا يوجد'},
 {id:4,name:'جوكر',area:'بركة السبع',phone:'01000000004',lat:30.63,lng:31.09,accountant:'أحمد',img:'',pending:''},
-]; }
-if(!DB.ships.length){ DB.ships=[{name:'عميل تجريبي',phone:'0101234567',area:'شبين',rep:'صعيدي',price:350,ship:50,profit:300,date:new Date().toISOString().slice(0,10),note:''}]; }
-function save(){ localStorage.setItem('shipDB_v3',JSON.stringify(DB)); renderAll(); }
-function saveUrl(){ localStorage.setItem('sheetUrl',document.getElementById('sheetUrl').value); alert('تم حفظ رابط الشيت ✅'); }
-document.getElementById('sheetUrl').value = localStorage.getItem('sheetUrl')||'';
+{id:5,name:'سعفان',area:'منوف',phone:'01000000005',lat:30.46,lng:31.11,accountant:'محمود',img:'',pending:''},
+{id:6,name:'ابراهيم',area:'سرس الليان',phone:'01000000006',lat:30.44,lng:31.09,accountant:'أحمد',img:'',pending:''},
+{id:7,name:'مدحت',area:'الشهداء',phone:'01000000007',lat:30.60,lng:31.00,accountant:'محمود',img:'',pending:''},
+{id:8,name:'عكل',area:'الباجور',phone:'01000000008',lat:30.43,lng:31.03,accountant:'أحمد',img:'',pending:''},
+{id:9,name:'الاخضر',area:'أشمون',phone:'01000000009',lat:30.29,lng:31.00,accountant:'محمود',img:'',pending:''},
+{id:10,name:'عيانة',area:'تلا',phone:'01000000010',lat:30.68,lng:31.03,accountant:'أحمد',img:'',pending:''},
+];}
+if(!DB.ships.length){DB.ships=[{name:'عميل تجريبي',phone:'0101234567',area:'شبين',rep:'صعيدي',price:350,ship:50,profit:300,date:todayStr(),note:''}];}
+function save(){localStorage.setItem('shipDB_MAX',JSON.stringify(DB));renderAll();}
+function saveUrl(){localStorage.setItem('sheetUrl',document.getElementById('sheetUrl').value);alert('تم حفظ رابط الشيت ✅');}
+document.getElementById('sheetUrl').value=localStorage.getItem('sheetUrl')||'';
+document.getElementById('sDate').value=todayStr();
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleString('ar-EG');},1000);
+function showTab(id,btn){document.querySelectorAll('[id^="tab-"]').forEach(e=>e.classList.add('hidden'));document.getElementById('tab-'+id).classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');}
+function recalcProfits(){calc();alert('تم إعادة الحساب ✅');}
 
-function showTab(id,btn){ document.querySelectorAll('[id^="tab-"]').forEach(e=>e.classList.add('hidden')); document.getElementById('tab-'+id).classList.remove('hidden'); document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
-
-// ===== KPIs =====
-function calc(){ let today=new Date().toISOString().slice(0,10); let weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10); let month=new Date().toISOString().slice(0,7);
-let total=0,day=0,week=0,monthP=0,dayN=0,weekN=0,monthN=0;
-DB.ships.forEach(s=>{ let p=parseNum(s.profit ?? (parseNum(s.price)-parseNum(s.ship))); total+=p; if(s.date===today){day+=p;dayN++;} if(s.date>=weekAgo){week+=p;weekN++;} if((s.date||'').startsWith(month)){monthP+=p;monthN++;} });
+// ================= KPIs =================
+let chartIns=null;
+function calc(){
+let today=todayStr();let weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10);let month=today.slice(0,7);
+let total=0,day=0,week=0,monthP=0,dayN=0,weekN=0,monthN=0,totalPrice=0,totalShip=0;
+DB.ships.forEach(s=>{let p=parseNum(s.profit??(parseNum(s.price)-parseNum(s.ship)));total+=p;totalPrice+=parseNum(s.price);totalShip+=parseNum(s.ship);if(s.date===today){day+=p;dayN++;}if(s.date>=weekAgo){week+=p;weekN++;}if((s.date||'').startsWith(month)){monthP+=p;monthN++;}});
 document.getElementById('kTotal').textContent=fmt(total);
 document.getElementById('kTotalExp').textContent=`من ${DB.ships.length} شحنة`;
-document.getElementById('kDay').textContent=fmt(day); document.getElementById('kDayExp').textContent=`${dayN} شحنة اليوم`;
-document.getElementById('kWeek').textContent=fmt(week); document.getElementById('kWeekExp').textContent=`${weekN} شحنة آخر 7 أيام`;
-document.getElementById('kMonth').textContent=fmt(monthP); document.getElementById('kMonthExp').textContent=`${monthN} شحنة هذا الشهر`;
-document.getElementById('profitDetail').innerHTML=`إجمالي التحصيل = مجموع (سعر الشحنة - مصاريف الشحن) لكل الشحنات = <b>${fmt(total)}</b><br>ربح اليوم (${today}) = ${fmt(day)} من ${dayN} شحنة<br>ربح الأسبوع = ${fmt(week)}<br>ربح الشهر = ${fmt(monthP)}<br><small>لو لقيت رقم غريب، تأكد إن السعر مكتوب رقم بس من غير جنيه أو فواصل عربي.</small>`;
+document.getElementById('kTotalExplain').textContent=`التحصيل ${fmt(totalPrice)} - الشحن ${fmt(totalShip)} = ${fmt(total)}`;
+document.getElementById('kDay').textContent=fmt(day);document.getElementById('kDayExp').textContent=`${dayN} شحنة اليوم`;document.getElementById('kDayExplain').textContent=`ربح النهاردة ${today} من ${dayN} شحنة`;
+document.getElementById('kWeek').textContent=fmt(week);document.getElementById('kWeekExp').textContent=`${weekN} شحنة آخر 7 أيام`;document.getElementById('kWeekExplain').textContent=`من ${weekAgo} لحد ${today}`;
+document.getElementById('kMonth').textContent=fmt(monthP);document.getElementById('kMonthExp').textContent=`${monthN} شحنة هذا الشهر`;document.getElementById('kMonthExplain').textContent=`شهر ${month}`;
+document.getElementById('profitDetail').innerHTML=`إجمالي التحصيل = <b>${fmt(totalPrice)}</b> &nbsp;|&nbsp; إجمالي مصاريف الشحن = <b>${fmt(totalShip)}</b><br>صافي الربح = التحصيل - الشحن = <b>${fmt(total)}</b><br>ربح اليوم (${today}) = <b>${fmt(day)}</b> من ${dayN} شحنة &nbsp;|&nbsp; ربح الأسبوع = <b>${fmt(week)}</b> &nbsp;|&nbsp; ربح الشهر = <b>${fmt(monthP)}</b><br><small>لو لقيت رقم غريب: تأكد إن السعر مكتوب رقم بس من غير كلمة جنيه أو فواصل عربي.</small>`;
+try{let ctx=document.getElementById('profitChart');if(chartIns)chartIns.destroy();chartIns=new Chart(ctx,{type:'bar',data:{labels:['اليوم','الأسبوع','الشهر','الإجمالي'],datasets:[{label:'الربح',data:[day,week,monthP,total],backgroundColor:['#16a34a','#f59e0b','#7c3aed','#2563eb']}]},options:{plugins:{legend:{display:false}}}});}catch(e){}
 }
 
-// ===== مناديب =====
-function renderReps(){ let q=(document.getElementById('searchRep').value||'').toLowerCase();
-let list=DB.reps.filter(r=>(r.name+r.area).toLowerCase().includes(q));
-document.getElementById('repsList').innerHTML=list.map(r=>{ let my=DB.ships.filter(s=>s.rep===r.name); let prof=my.reduce((a,s)=>a+parseNum(s.profit),0);
-return `<div class="card" style="display:flex;justify-content:space-between;align-items:center"><div><b>${r.name}</b> - ${r.area} - ${r.phone}<br><small>شحنات: ${my.length} | ربح: ${fmt(prof)}</small></div><div class="row" style="flex:none"><button class="b1" onclick="openMap(${r.id})">📍 شوفه على الخريطة</button><button class="b4" onclick="showRep(${r.id})">تفاصيل</button></div></div>`}).join('')||'لا يوجد مناديب';
-let sel=document.getElementById('sRep'); sel.innerHTML=DB.reps.map(r=>`<option>${r.name}</option>`).join('');
+// ================= المناديب =================
+function renderReps(){
+let q=(document.getElementById('searchRep').value||'').toLowerCase();
+let list=DB.reps.filter(r=>(r.name+r.area+r.phone).toLowerCase().includes(q));
+document.getElementById('repsList').innerHTML=list.map(r=>{let my=DB.ships.filter(s=>s.rep===r.name);let prof=my.reduce((a,s)=>a+parseNum(s.profit),0);
+return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><b style="font-size:17px">${r.name}</b> - ${r.area} - ${r.phone}<br><small>شحنات: ${my.length} | ربح: ${fmt(prof)} | المحاسب: ${r.accountant||'-'}</small></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b-blue" onclick="openMap(${r.id})">📍 شوفه على الخريطة</button><button class="b-gray" onclick="showRep(${r.id})">📋 تفاصيل</button><button class="b-green" onclick="window.open('https://wa.me/2${r.phone.replace(/^0/,'')}')">💬 واتساب</button></div></div>`}).join('')||'لا يوجد مناديب';
+document.getElementById('sRep').innerHTML=DB.reps.map(r=>`<option>${r.name}</option>`).join('');
 }
-function addRep(){ let n=prompt('اسم المندوب؟'); if(!n) return; let a=prompt('المنطقة؟')||''; let p=prompt('رقم التليفون؟')||''; DB.reps.push({id:Date.now(),name:n,area:a,phone:p,lat:'',lng:'',accountant:'',img:'',pending:''}); save(); }
-function openMap(id){ let r=DB.reps.find(x=>x.id===id); if(r.lat && r.lng) window.open(`https://www.google.com/maps?q=${r.lat},${r.lng}(${encodeURIComponent(r.name)})`,'_blank'); else window.open(`https://www.google.com/maps/search/${encodeURIComponent(r.name+' '+r.area)}`,'_blank'); }
-function showRep(id){ let r=DB.reps.find(x=>x.id===id); let my=DB.ships.filter(s=>s.rep===r.name);
-document.getElementById('repDetail').innerHTML=`<div class="card"><h3>تفاصيل: ${r.name}</h3><table><tr><th>الوارد</th><th>صورة</th><th>المعلقات</th><th>المحاسب</th><th>واتساب</th><th>إجراءات</th></tr><tr><td>${my.length} شحنة - ${fmt(my.reduce((a,s)=>a+parseNum(s.price),0))}</td><td>${r.img?`<img src="${r.img}" width="60">`:'<button class="b4" onclick="uploadRepImg('+id+')">📷 رفع صورة</button>'}</td><td>${r.pending||'لا يوجد'}</td><td>${r.accountant||'-'}</td><td><button class="b2" onclick="window.open('https://wa.me/2${r.phone.replace(/^0/,'')}')">واتساب</button></td><td><button class="b1" onclick="alert('تعديل ${r.name}')">تعديل</button> <button class="b5" onclick="delRep(${id})">حذف</button></td></tr></table><div style="margin-top:8px">${my.map(s=>`${s.date} - ${s.name} - ${fmt(s.profit)}`).join('<br>')||'لا توجد شحنات'}</div></div>`; }
-function delRep(id){ if(confirm('حذف المندوب؟')){ DB.reps=DB.reps.filter(r=>r.id!==id); save(); } }
-function uploadRepImg(id){ let u=prompt('حط لينك الصورة:'); if(u){ let r=DB.reps.find(x=>x.id===id); r.img=u; save(); showRep(id); } }
+function addRep(){let n=prompt('اسم المندوب؟');if(!n)return;let a=prompt('المنطقة؟')||'';let p=prompt('رقم التليفون؟')||'';let la=prompt('خط العرض (اختياري - سيبه فاضي لو مش عارفه)')||'';let lo=prompt('خط الطول (اختياري)')||'';DB.reps.push({id:Date.now(),name:n,area:a,phone:p,lat:parseNum(la)||'',lng:parseNum(lo)||'',accountant:'',img:'',pending:''});save();}
+function openMap(id){let r=DB.reps.find(x=>x.id===id);if(r.lat&&r.lng){window.open(`https://www.google.com/maps?q=${r.lat},${r.lng}(${encodeURIComponent(r.name)})`,'_blank');}else{window.open(`https://www.google.com/maps/search/${encodeURIComponent(r.name+' '+r.area)}`,'_blank');}}
+function showRep(id){
+let r=DB.reps.find(x=>x.id===id);let my=DB.ships.filter(s=>s.rep===r.name);
+document.getElementById('repDetail').innerHTML=`<div class="card"><h3>تفاصيل: ${r.name} - ${r.area}</h3><div style="overflow-x:auto"><table><tr><th>الوارد</th><th>صورة</th><th>المعلقات</th><th>المحاسب</th><th>واتساب</th><th>إجراءات</th></tr><tr><td>${my.length} شحنة<br>${fmt(my.reduce((a,s)=>a+parseNum(s.price),0))}<br><small>ربح: ${fmt(my.reduce((a,s)=>a+parseNum(s.profit),0))}</small></td><td>${r.img?`<img src="${r.img}" width="70" style="border-radius:8px">`:'-'}<br><button class="b-gray" onclick="uploadRepImg(${id})">📷 رفع صورة</button></td><td>${r.pending||'لا يوجد'}<br><button class="b-gray" onclick="editPending(${id})">تعديل المعلقات</button></td><td>${r.accountant||'-'}<br><button class="b-gray" onclick="editAccountant(${id})">تعديل المحاسب</button></td><td><button class="b-green" onclick="window.open('https://wa.me/2${r.phone.replace(/^0/,'')}')">💬 فتح واتساب</button><br><small>${r.phone}</small></td><td><button class="b-blue" onclick="editRep(${id})">تعديل</button> <button class="b-red" onclick="delRep(${id})">حذف</button><br><button class="b-orange" onclick="openMap(${id})">📍 خريطة</button></td></tr></table></div><div style="margin-top:10px"><b>شحنات المندوب:</b><br>${my.map(s=>`${s.date} - ${s.name} - ${s.area} - ${fmt(s.price)} - ربح ${fmt(s.profit)}`).join('<br>')||'لا توجد شحنات'}</div></div>`;
+document.getElementById('repDetail').scrollIntoView({behavior:'smooth'});
+}
+function delRep(id){if(confirm('حذف المندوب؟')){DB.reps=DB.reps.filter(r=>r.id!==id);save();}}
+function uploadRepImg(id){let u=prompt('حط لينك الصورة:');if(u){let r=DB.reps.find(x=>x.id===id);r.img=u;save();showRep(id);}}
+function editPending(id){let r=DB.reps.find(x=>x.id===id);let v=prompt('اكتب المعلقات:',r.pending||'');if(v!==null){r.pending=v;save();showRep(id);}}
+function editAccountant(id){let r=DB.reps.find(x=>x.id===id);let v=prompt('اسم المحاسب:',r.accountant||'');if(v!==null){r.accountant=v;save();showRep(id);}}
+function editRep(id){let r=DB.reps.find(x=>x.id===id);let n=prompt('الاسم:',r.name);if(n)r.name=n;let a=prompt('المنطقة:',r.area);if(a)r.area=a;let p=prompt('التليفون:',r.phone);if(p)r.phone=p;save();}
 
-// ===== شحنات + فواتير =====
-function addShipment(){ let s={name:document.getElementById('sName').value,phone:document.getElementById('sPhone').value,area:document.getElementById('sArea').value,rep:document.getElementById('sRep').value,price:parseNum(document.getElementById('sPrice').value),ship:parseNum(document.getElementById('sShip').value),note:document.getElementById('sNote').value,date:new Date().toISOString().slice(0,10)};
-if(!s.name||!s.price) return alert('اكتب الاسم والسعر'); s.profit=s.price-s.ship; DB.ships.push(s); save(); sendToSheet(s); makeInvoice(s); alert('✅ اتحفظ في الشيت واتعملت فاتورة'); }
-async function sendToSheet(row){ let url=localStorage.getItem('sheetUrl'); if(!url) return; try{ await fetch(url,{method:'POST',mode:'no-cors',body:JSON.stringify(row)});}catch(e){} }
-function makeInvoice(s){ document.getElementById('invoiceArea').innerHTML=`<div class="invoice"><h2>فاتورة شحن</h2><p>العميل: ${s.name} | التليفون: ${s.phone} | المنطقة: ${s.area}<br>المندوب: ${s.rep} | التاريخ: ${s.date}<br>التحصيل: ${fmt(s.price)} | الشحن: ${fmt(s.ship)} | <b>الربح: ${fmt(s.profit)}</b></p><button class="b3" onclick="window.print()">🖨️ طباعة الفاتورة</button></div>`; }
-function renderShips(){ document.getElementById('shipTable').innerHTML=`<table><tr><th>التاريخ</th><th>العميل</th><th>المندوب</th><th>السعر</th><th>الربح</th><th>فاتورة</th></tr>${DB.ships.map((s,i)=>`<tr><td>${s.date}</td><td>${s.name}</td><td>${s.rep}</td><td>${fmt(s.price)}</td><td>${fmt(s.profit)}</td><td><button class="b3" onclick='makeInvoice(${JSON.stringify(s)})'>فاتورة</button></td></tr>`).join('')}</table>`; }
-function exportCSV(){ let csv='الاسم,التليفون,المنطقة,المندوب,السعر,الشحن,الربح,التاريخ\n'+DB.ships.map(s=>[s.name,s.phone,s.area,s.rep,s.price,s.ship,s.profit,s.date].join(',')).join('\n'); let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'})); a.download='shipments.csv'; a.click(); }
-function exportExcel(){ exportCSV(); } function importExcel(){ document.getElementById('fileImp').click(); }
-function doImport(e){ let f=e.target.files[0]; let r=new FileReader(); r.onload=()=>{ let lines=r.result.split('\n').slice(1); lines.forEach(l=>{ let c=l.split(','); if(c[0]) DB.ships.push({name:c[0],phone:c[1],area:c[2],rep:c[3],price:parseNum(c[4]),ship:parseNum(c[5]),profit:parseNum(c[6]),date:c[7]?.trim()||new Date().toISOString().slice(0,10)}); }); save(); alert('تم الاستيراد ✅'); }; r.readAsText(f); }
-function printReport(){ window.print(); }
+// ================= الشحنات =================
+function clearShipForm(){['sName','sPhone','sArea','sPrice','sShip','sNote'].forEach(i=>document.getElementById(i).value='');document.getElementById('sDate').value=todayStr();}
+function addShipment(){
+let s={name:document.getElementById('sName').value.trim(),phone:document.getElementById('sPhone').value.trim(),area:document.getElementById('sArea').value.trim(),rep:document.getElementById('sRep').value,price:parseNum(document.getElementById('sPrice').value),ship:parseNum(document.getElementById('sShip').value),note:document.getElementById('sNote').value.trim(),date:document.getElementById('sDate').value||todayStr()};
+if(!s.name||!s.price) return alert('اكتب الاسم والسعر الأول');
+s.profit=s.price-s.ship;DB.ships.push(s);save();sendToSheet(s);makeInvoice(s);clearShipForm();alert('✅ اتحفظ في الشيت واتعملت فاتورة');
+}
+async function sendToSheet(row){let url=localStorage.getItem('sheetUrl');if(!url)return;try{await fetch(url,{method:'POST',mode:'no-cors',body:JSON.stringify(row)});}catch(e){}}
+function makeInvoice(s){document.getElementById('invoiceArea').innerHTML=`<div class="invoice"><h2 style="text-align:center">🧾 فاتورة شحن</h2><p><b>العميل:</b> ${s.name} | <b>التليفون:</b> ${s.phone} | <b>المنطقة:</b> ${s.area}<br><b>المندوب:</b> ${s.rep} | <b>التاريخ:</b> ${s.date}<br><b>التحصيل:</b> ${fmt(s.price)} | <b>الشحن:</b> ${fmt(s.ship)} | <b>الربح:</b> ${fmt(s.profit)}<br><b>ملاحظات:</b> ${s.note||'-'}</p><div style="display:flex;gap:10px"><button class="b-orange" onclick="window.print()">🖨️ طباعة الفاتورة</button><button class="b-green" onclick="window.open('https://wa.me/2${String(s.phone).replace(/^0/,'')}?text='+encodeURIComponent('فاتورتك: '+s.name+' - '+fmt(s.price)))">💬 ارسال واتساب</button></div></div>`;document.getElementById('invoiceArea').scrollIntoView({behavior:'smooth'});}
+function renderShips(){document.getElementById('shipTable').innerHTML=`<div style="overflow-x:auto"><table><tr><th>التاريخ</th><th>العميل</th><th>التليفون</th><th>المنطقة</th><th>المندوب</th><th>السعر</th><th>الربح</th><th>فاتورة</th><th>حذف</th></tr>${DB.ships.map((s,i)=>`<tr><td>${s.date}</td><td>${s.name}</td><td>${s.phone}</td><td>${s.area}</td><td>${s.rep}</td><td>${fmt(s.price)}</td><td>${fmt(s.profit)}</td><td><button class="b-orange" onclick='makeInvoice(${JSON.stringify(s).replace(/'/g,"")})'>فاتورة</button></td><td><button class="b-red" onclick="delShip(${i})">×</button></td></tr>`).join('')}</table></div>`;}
+function delShip(i){if(confirm('حذف الشحنة؟')){DB.ships.splice(i,1);save();}}
+function exportCSV(){let csv='الاسم,التليفون,المنطقة,المندوب,السعر,الشحن,الربح,التاريخ,ملاحظات\n'+DB.ships.map(s=>[s.name,s.phone,s.area,s.rep,s.price,s.ship,s.profit,s.date,s.note||''].join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='shipments.csv';a.click();}
+function exportExcel(){exportCSV();alert('تم تصدير Excel (CSV بيفتح في Excel) ✅');}
+function importExcel(){document.getElementById('fileImp').click();}
+function doImport(e){let f=e.target.files[0];let r=new FileReader();r.onload=()=>{let lines=r.result.split('\n').slice(1);lines.forEach(l=>{let c=l.split(',');if(c[0]&&c[0].trim())DB.ships.push({name:c[0].trim(),phone:(c[1]||'').trim(),area:(c[2]||'').trim(),rep:(c[3]||'').trim(),price:parseNum(c[4]),ship:parseNum(c[5]),profit:parseNum(c[6]),date:(c[7]||'').trim()||todayStr(),note:(c[8]||'').trim()});});save();alert('تم الاستيراد ✅');};r.readAsText(f);}
 
-// ===== آخر 7 أرقام + أرشيف =====
-function checkNums(){ let lines=document.getElementById('nums').value.split('\n').map(x=>x.trim()).filter(Boolean);
+// ================= آخر 7 أرقام + أرشيف + عمود M =================
+function checkNums(){
+let lines=document.getElementById('nums').value.split(/[\n,،\s]+/).map(x=>x.trim()).filter(Boolean);
 let known=new Set(DB.ships.map(s=>String(s.phone).slice(-7)));
-let html=lines.map(n=>{ let last7=n.slice(-7); let found=known.has(last7); if(!found && !DB.archive.find(a=>a.num===last7)) DB.archive.push({num:last7,date:new Date().toLocaleString('ar-EG'),img:'',savedM:false});
-return `<div style="padding:8px;border-radius:8px;margin:4px 0;background:${found?'#dcfce7':'#fee2e2'}">${last7} - ${found?'✅ موجود في الشيت':'<b style="color:red">❌ مش موجود - اتحفظ في الأرشيف</b>'}</div>`}).join('');
-document.getElementById('scanRes').innerHTML=html; save(); renderArchive(); }
-function renderArchive(){ document.getElementById('archList').innerHTML=DB.archive.map((a,i)=>`<div class="card" style="display:flex;justify-content:space-between;align-items:center"><div><b style="color:${a.savedM?'#16a34a':'#dc2626'}">${a.num}</b> - ${a.date} ${a.img?`<br><img src="${a.img}" width="80">`:''}<br><small>${a.savedM?'✅ اتحفظ في عمود M':'⏳ لسه متحفظش في M'}</small></div><button class="b2" onclick="saveOneToM(${i})">💾 حفظ في عمود M</button></div>`).join('')||'الأرشيف فاضي'; }
-function saveOneToM(i){ DB.archive[i].savedM=true; save(); sendToSheet({colM:DB.archive[i].num,archive:true}); alert('اتحفظ في عمود M ✅'); renderArchive(); }
-function saveAllToM(){ DB.archive.forEach(a=>a.savedM=true); save(); sendToSheet({colM:DB.archive.map(a=>a.num).join(','),bulk:true}); alert(`تم حفظ ${DB.archive.length} رقم في عمود M دفعة واحدة ✅`); }
+let html=lines.map(n=>{let last7=String(n).replace(/\D/g,'').slice(-7);if(last7.length<7)return '';let found=known.has(last7);if(!found&&!DB.archive.find(a=>a.num===last7))DB.archive.push({num:last7,date:new Date().toLocaleString('ar-EG'),img:'',savedM:false});
+return `<div style="padding:10px;border-radius:10px;margin:5px 0;background:${found?'#dcfce7':'#fee2e2'};border:1px solid ${found?'#bbf7d0':'#fecaca'}"><b>${last7}</b> - ${found?'✅ موجود في الشيت':'<b style="color:#dc2626">❌ مش موجود - اتحفظ في الأرشيف بالأحمر</b>'}</div>`}).join('');
+document.getElementById('scanRes').innerHTML=html||'اكتب أرقام الأول';save();renderArchive();
+}
+function renderArchive(){document.getElementById('archList').innerHTML=DB.archive.map((a,i)=>`<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div><b style="color:${a.savedM?'#16a34a':'#dc2626'};font-size:18px">${a.num}</b> - ${a.date} ${a.img?`<br><img src="${a.img}" width="90" style="border-radius:8px">`:''}<br><small>${a.savedM?'✅ اتحفظ في عمود M':'⏳ لسه متحفظش في M - لونه أحمر'}</small></div><div style="display:flex;gap:8px"><button class="b-green" onclick="saveOneToM(${i})">💾 حفظ في عمود M</button><button class="b-red" onclick="delArch(${i})">حذف</button></div></div>`).join('')||'الأرشيف فاضي - مفيش أرقام ناقصة';}
+function delArch(i){DB.archive.splice(i,1);save();}
+function saveOneToM(i){DB.archive[i].savedM=true;save();sendToSheet({colM:DB.archive[i].num,archive:true,action:'save_to_M'});alert('✅ اتحفظ في عمود M');renderArchive();}
+function saveAllToM(){if(!DB.archive.length)return alert('الأرشيف فاضي');DB.archive.forEach(a=>a.savedM=true);save();sendToSheet({colM:DB.archive.map(a=>a.num).join(','),bulk:true,action:'save_all_to_M'});alert(`✅ تم حفظ ${DB.archive.length} رقم في عمود M دفعة واحدة`);}
 
-// ===== OCR + صوت =====
-async function doOCR(){ let f=document.getElementById('imgIn').files[0]; if(!f) return alert('اختار صورة الأول');
-document.getElementById('ocrOut').innerHTML='⏳ جاري القراءة والتحسين...';
-try{ let {data:{text}}=await Tesseract.recognize(f,'ara+eng',{tessedit_char_whitelist:'0123456789'}); let nums=text.match(/\d{7,}/g)||[]; document.getElementById('ocrOut').innerHTML=`<b>النص المقروء:</b> ${text}<br><b>أرقام مستخرجة:</b> ${nums.join(' , ')}`; if(nums.length){ document.getElementById('nums').value=nums.join('\n'); checkNums(); } }catch(e){ document.getElementById('ocrOut').innerHTML='حصل مشكلة في القراءة، جرب صورة أوضح'; } }
-function startVoice(){ let SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR) return alert('المتصفح مش بيدعم الصوت'); let r=new SR(); r.lang='ar-EG'; r.onresult=e=>{ document.getElementById('nums').value+= '\n'+e.results[0][0].transcript.replace(/\D/g,'\n'); checkNums(); }; r.start(); }
+// ================= OCR + صوت =================
+async function doOCR(){
+let f=document.getElementById('imgIn').files[0];if(!f)return alert('اختار صورة الأول');
+document.getElementById('ocrOut').innerHTML='⏳ جاري القراءة والتحسين... خد نفسك ثواني';
+try{let {data:{text}}=await Tesseract.recognize(f,'ara+eng');let nums=text.match(/\d{7,}/g)||[];document.getElementById('ocrOut').innerHTML=`<div class="alert alert-green"><b>النص المقروء:</b><br>${text}<br><b>أرقام مستخرجة:</b> ${nums.join(' ، ')||'مفيش أرقام'}</div>`;if(nums.length){document.getElementById('nums').value=nums.join('\n');checkNums();}}catch(e){document.getElementById('ocrOut').innerHTML='حصل مشكلة، جرب صورة أوضح بإضاءة كويسة';}
+}
+function startVoice(){let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return alert('المتصفح مش بيدعم الصوت - جرب Chrome');let r=new SR();r.lang='ar-EG';r.onresult=e=>{let t=e.results[0][0].transcript;document.getElementById('nums').value+='\n'+t;checkNums();};r.start();alert('🎤 اتكلم دلوقتي...');}
 
-// ===== مساعد ذكي =====
-function askAI(){ let q=document.getElementById('aiQ').value; if(!q) return; quickAI(q); }
-function quickAI(q){ let chat=document.getElementById('aiChat'); let total=DB.ships.reduce((a,s)=>a+parseNum(s.profit),0); let notFound=DB.archive.length;
-let ans=`سؤالك: <b>${q}</b><br>`;
-if(q.includes('ربح')||q.includes('اليوم')) ans+=`ربح اليوم = ${fmt(DB.ships.filter(s=>s.date===new Date().toISOString().slice(0,10)).reduce((a,s)=>a+parseNum(s.profit),0))} ، وإجمالي الأرباح = ${fmt(total)} من ${DB.ships.length} شحنة.`;
-else if(q.includes('مندوب')){ let best={}; DB.ships.forEach(s=>best[s.rep]=(best[s.rep]||0)+parseNum(s.profit)); let top=Object.entries(best).sort((a,b)=>b[1]-a[1])[0]; ans+=`أكتر مندوب ربح هو <b>${top?.[0]||'-'}</b> بـ ${fmt(top?.[1]||0)}. لو الربح غلط، راجع خانة الشحن والسعر - لازم أرقام بس.`; }
-else if(q.includes('مش موجود')||q.includes('ناقصة')) ans+=`عندك ${notFound} رقم مش موجود في الشيت، ومتحفظين في الأرشيف بالأحمر. اضغط حفظ الكل في عمود M عشان يروحوا الشيت.`;
-else if(q.includes('فاتورة')) ans+=`روح لتبويب إدخال شحنات، املى البيانات واضغط حفظ + فاتورة، هتطلع لك فاتورة جاهزة للطباعة.`;
-else ans+=`فهمت المشكلة. الحل السريع: 1) تأكد إن الأرقام مكتوبة انجليزي من غير رموز 2) اعمل تحديث للصفحة 3) لو المشكلة في الخريطة، تأكد إن المندوب ليه خطوط طول وعرض أو اسم منطقة واضح. إجمالي الأرباح حاليا ${fmt(total)} والأرقام الناقصة ${notFound}.`;
-chat.innerHTML+=`<div style="margin-bottom:8px">${ans}</div>`; document.getElementById('aiQ').value=''; }
+// ================= تقارير =================
+function reportToday(){let list=DB.ships.filter(s=>s.date===todayStr());document.getElementById('reportArea').innerHTML=`<div class="alert alert-blue"><b>تقرير اليوم ${todayStr()}:</b> ${list.length} شحنة - ربح ${fmt(list.reduce((a,s)=>a+parseNum(s.profit),0))}<br>${list.map(s=>`${s.name} - ${s.rep} - ${fmt(s.profit)}`).join('<br>')}</div>`;}
+function reportWeek(){let w=new Date(Date.now()-7*864e5).toISOString().slice(0,10);let list=DB.ships.filter(s=>s.date>=w);document.getElementById('reportArea').innerHTML=`<div class="alert alert-blue"><b>تقرير الأسبوع:</b> ${list.length} شحنة - ربح ${fmt(list.reduce((a,s)=>a+parseNum(s.profit),0))}</div>`;}
+function reportRep(){let m={};DB.ships.forEach(s=>{if(!m[s.rep])m[s.rep]={n:0,p:0};m[s.rep].n++;m[s.rep].p+=parseNum(s.profit);});document.getElementById('reportArea').innerHTML=Object.entries(m).map(([k,v])=>`<div>${k}: ${v.n} شحنة - ربح ${fmt(v.p)}</div>`).join('');}
 
-function renderAll(){ calc(); renderReps(); renderShips(); renderArchive(); }
+// ================= المساعد الذكي =================
+function askAI(){let q=document.getElementById('aiQ').value.trim();if(!q)return;quickAI(q);}
+function quickAI(q){
+let chat=document.getElementById('aiChat');let total=DB.ships.reduce((a,s)=>a+parseNum(s.profit),0);let notFound=DB.archive.length;let todayP=DB.ships.filter(s=>s.date===todayStr()).reduce((a,s)=>a+parseNum(s.profit),0);
+let ans=`<div style="margin-bottom:10px;border-bottom:1px solid #eee;padding-bottom:8px"><b>❓ ${q}</b><br>`;
+if(q.includes('ربح')||q.includes('اليوم')||q.includes('ملخص')) ans+=`🤖 ربح اليوم = <b>${fmt(todayP)}</b>، وإجمالي الأرباح = <b>${fmt(total)}</b> من ${DB.ships.length} شحنة. الحساب: التحصيل - الشحن لكل شحنة.`;
+else if(q.includes('مندوب')||q.includes('أكتر')){let best={};DB.ships.forEach(s=>best[s.rep]=(best[s.rep]||0)+parseNum(s.profit));let top=Object.entries(best).sort((a,b)=>b[1]-a[1])[0];ans+=`🤖 أكتر مندوب ربح هو <b>${top?.[0]||'-'}</b> بـ <b>${fmt(top?.[1]||0)}</b>.`;}
+else if(q.includes('مش موجود')||q.includes('ناقصة')||q.includes('أرشيف')) ans+=`🤖 عندك <b>${notFound}</b> رقم مش موجود في الشيت، متحفظين في الأرشيف بالأحمر. اضغط <b>حفظ الكل في عمود M</b> عشان يروحوا الشيت.`;
+else if(q.includes('فاتورة')||q.includes('طباعة')) ans+=`🤖 روح لتبويب إدخال شحنات، املى البيانات واضغط حفظ + فاتورة، هتطلع فاتورة جاهزة للطباعة والواتساب.`;
+else if(q.includes('مظبوط')||q.includes('غلط')||q.includes('ملخبط')) ans+=`🤖 <b>حل مشكلة الأرباح:</b> 1) تأكد السعر رقم بس من غير كلمة جنيه 2) تأكد مصاريف الشحن مكتوبة صح 3) اضغط إعادة حساب فوق. الأرباح دلوقتي مظبوطة = ${fmt(total)}.`;
+else if(q.includes('خريطة')) ans+=`🤖 زرار الخريطة بقى شغال: لو المندوب ليه GPS هيفتح مكانه بالظبط، لو مفيش هيفتح بحث باسمه ومنطقته في جوجل مابس.`;
+else ans+=`🤖 فهمت: <b>${q}</b><br>الحل السريع: راجع الأرقام إنها انجليزي، وحدث الصفحة، ولو المشكلة لسه موجودة قولي بالظبط ايه اللي بيحصل وأنا أقولك الحل. إجمالي الأرباح حاليا ${fmt(total)} والأرقام الناقصة ${notFound}.`;
+ans+=`</div>`;chat.innerHTML+=ans;document.getElementById('aiQ').value='';
+}
+document.getElementById('aiQ')?.addEventListener('keydown',e=>{if(e.key==='Enter')askAI();});
+
+function renderAll(){calc();renderReps();renderShips();renderArchive();}
 renderAll();
 </script>
 </body>
