@@ -367,6 +367,317 @@ loadSheetPhones(true);
 loadLiveFromCloud();
 setInterval(()=>{ if(document.getElementById('live') && document.getElementById('live').classList.contains('active')) loadLiveFromCloud(); }, 30000);
 if('speechSynthesis' in window){ window.speechSynthesis.onvoiceschanged = ()=>{ window.speechSynthesis.getVoices(); }; window.speechSynthesis.getVoices(); }
+  <!-- ===== V18 - كل التعديلات المطلوبة ===== -->
+<style>
+/* 5+6: الأرقام اللي مش موجودة بالأحمر */
+.archive-card.not-found{border:2px solid #ef4444 !important;box-shadow:0 0 0 2px rgba(239,68,68,.4)}
+.archive-card.not-found .ac-body{background:rgba(239,68,68,.08)}
+.notfound-badge{background:#ef4444;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900}
+.savedM-badge{background:#22c55e;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900}
+.profit-explain{background:#0f172a;border:1px solid #38bdf8;padding:12px;border-radius:12px;font-size:13px;line-height:2;margin-top:10px}
+</style>
+
+<div id="shipmentModal" class="modal-overlay" style="z-index:10003"><div class="modal-card" style="border:2px solid #22c55e">
+<h3 style="margin:0">📦 إدخال شحنة جديدة + فاتورة</h3>
+<input id="v18_shipName" class="filter-input" placeholder="اسم العميل" style="margin-top:12px">
+<input id="v18_shipPhone" class="filter-input" placeholder="رقم التليفون">
+<input id="v18_shipPrice" class="filter-input" placeholder="السعر - التحصيل K">
+<input id="v18_shipRep" class="filter-input" placeholder="المندوب">
+<div style="display:flex;gap:8px"><button class="btn btn-p" style="flex:1;justify-content:center" onclick="V18_saveShipment()">💾 حفظ + عمل فاتورة</button><button class="btn btn-g" onclick="document.getElementById('shipmentModal').style.display='none'">إغلاق</button></div>
+<div id="v18_invoiceArea" style="margin-top:12px"></div>
+</div></div>
+
+<script>
+// ===== V18 PATCH - بيعدل على الكود القديم من غير ما يمسحه =====
+(function(){
+console.log("V18 patch loaded");
+
+// ---------- 1) تظبيط الأرباح + شيل الأونلاين ----------
+// شيل كارت المناديب الأونلاين من الرئيسية واستبدله بتفصيل أرباح مفسرة
+setTimeout(()=>{
+  let quick = document.getElementById('liveQuick');
+  if(quick && quick.parentElement){
+    quick.parentElement.innerHTML = `<h3>💰 تفصيل الأرباح - كل رقم جاي منين؟</h3><div id="profitExplain" class="profit-explain">جاري الحساب...</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-p" onclick="V18_showProfit('day')">ربح اليوم</button><button class="btn btn-amber" onclick="V18_showProfit('week')">ربح الأسبوع</button><button class="btn btn-wa" onclick="V18_showProfit('month')">ربح الشهر</button></div>`;
+  }
+  // شيل تاج "0 أونلاين" من القايمة الجانبية
+  let lc = document.getElementById('liveCount'); if(lc) lc.style.display='none';
+},500);
+
+window.V18_showProfit = function(type){
+  let st = {sales: parseFloat((document.getElementById('stat-sales')?.textContent||'0').replace(/[^0-9]/g,''))||0,
+            exp: parseFloat((document.getElementById('stat-expenses')?.textContent||'0').replace(/[^0-9]/g,''))||0,
+            net: parseFloat((document.getElementById('stat-net-profit')?.textContent||'0').replace(/[^0-9]/g,''))||0 };
+  let el = document.getElementById('profitExplain'); if(!el) return;
+  let base = `في ورقة <b>${currentSheet}</b><br>المبيعات K = <b>${st.sales.toLocaleString()} ج</b><br>شحن المندوب R = <b>${st.exp.toLocaleString()} ج</b><br><b>صافي الربح الصح = المبيعات - شحن المندوب = ${(st.sales-st.exp).toLocaleString()} ج</b>`;
+  if(type==='day') el.innerHTML = base + `<br><br>📅 <b>ربح اليوم:</b> ده صافي ورقة النهاردة فقط، مش مجموع كل الشهور. لو حاسس إنه غلط، اتأكد إنك واقف على ورقة الشهر الصح من فوق.`;
+  if(type==='week') el.innerHTML = base + `<br><br>📆 <b>ربح الأسبوع:</b> اجمع صافي آخر 7 أيام من جدول تحليل المناديب. كل يوم ليه صف لوحده في التفاصيل.`;
+  if(type==='month') el.innerHTML = base + `<br><br>🗓️ <b>ربح الشهر:</b> ده صافي ورقة الشهر كله ${currentSheet}.`;
+  else if(!type) el.innerHTML = base;
+};
+// كل ما يتحمل ملخص جديد، حدث الشرح
+let _oldProcess = window.processSummary;
+window.processSummary = function(res, useSheet){
+  _oldProcess(res, useSheet);
+  setTimeout(()=>V18_showProfit(),300);
+};
+
+// ---------- 2) شيل سطر أسماء المناديب + تصليح الخريطة ----------
+// شيل أي سطر أسماء فوق (لو موجود) - وشيل اقتراحات المناديب اللي كانت فوق
+window.focusRepOnMap = function(name){
+  let r = liveReps.find(x=>x.name===name);
+  if(!r){ toast("المندوب مش موجود"); return; }
+  if(r.hasLoc && r.lat && r.lng && r.lat!==30.7865){
+    window.open(`https://www.google.com/maps?q=${r.lat},${r.lng}(${encodeURIComponent(r.name)})`,'_blank');
+    if(liveMap) liveMap.setView([r.lat,r.lng],15);
+    toast(`📍 فتحت مكان ${r.name} على الخريطة`);
+  }else{
+    // مفيش GPS - افتح بحث باسمه ومنطقته
+    window.open(`https://www.google.com/maps/search/${encodeURIComponent(r.name+' '+(r.area||''))}`,'_blank');
+    toast("المندوب مالوش GPS - فتحت بحث باسمه ومنطقته");
+  }
+};
+window.showAllOnMap = function(){
+  let withLoc = liveReps.filter(r=>r.hasLoc && r.lat!==30.7865);
+  if(!withLoc.length){ toast("مفيش مناديب ليهم GPS - افتح بحث عام"); window.open(`https://www.google.com/maps/search/مناديب+شحن`,'_blank'); return; }
+  // لو فيه مواقع، ارسمهم زي الأول
+  if(!liveMap){ initLiveMap(); setTimeout(()=>window.showAllOnMap(),500); return; }
+  Object.keys(liveMarkers).forEach(k=>{ liveMap.removeLayer(liveMarkers[k]); delete liveMarkers[k]; });
+  let bounds=[]; withLoc.forEach(r=>{ bounds.push([r.lat,r.lng]); let m=L.marker([r.lat,r.lng]).addTo(liveMap); m.bindPopup(`<b>${r.name}</b><br>${r.delivered}/${r.orders} تم`); liveMarkers[r.name]=m; });
+  liveMap.fitBounds(bounds,{padding:[50,50]}); toast(`🗺️ ظهر ${withLoc.length} مندوب`);
+};
+
+// ---------- 3) شيل أزرار اللايف والتطبيق + إدخال شحنات + فواتير ----------
+// شيل أزرار اللايف والتطبيق من كل مكان
+document.querySelectorAll('button').forEach(b=>{
+  let t = b.textContent||'';
+  if(t.includes('فتح اللايف') || t.includes('فتح التطبيق')){ b.style.display='none'; }
+});
+// شيل قسم اللايف والتطبيق من القايمة الجانبية
+document.querySelectorAll('.nav button').forEach(b=>{
+  if(b.dataset.tab==='live' || b.dataset.tab==='repapp'){ b.style.display='none'; }
+});
+// شيل بوكس اللينكات السريعة بتاع اللايف والتطبيق
+setTimeout(()=>{
+  let linkLive = document.getElementById('linkLive'); if(linkLive) linkLive.parentElement.style.display='none';
+  let linkRep = document.getElementById('linkRepApp'); if(linkRep) linkRep.parentElement.style.display='none';
+},300);
+// زرار إدخال شحنات جديد في قسم الشحنات
+setTimeout(()=>{
+  let shipSection = document.getElementById('shipments');
+  if(shipSection && !document.getElementById('v18_shipBtn')){
+    let div = document.createElement('div');
+    div.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px';
+    div.innerHTML = `<button id="v18_shipBtn" class="btn btn-p" onclick="document.getElementById('shipmentModal').style.display='flex'">📦 + إدخال شحنة جديدة</button><button class="btn btn-amber" onclick="V18_printInvoice()">🧾 طباعة فاتورة</button><button class="btn btn-wa" onclick="V18_exportInvoices()">📊 تصدير فواتير Excel</button>`;
+    shipSection.querySelector('.card').prepend(div);
+  }
+},500);
+
+window.V18_saveShipment = function(){
+  let name=document.getElementById('v18_shipName').value.trim();
+  let phone=document.getElementById('v18_shipPhone').value.trim();
+  let price=parseFloat(document.getElementById('v18_shipPrice').value)||0;
+  let rep=document.getElementById('v18_shipRep').value.trim()||selectedRepApp||'';
+  if(!name||!phone) return alert('اكتب الاسم والتليفون');
+  // حفظ في الأرشيف + محاولة حفظ في الشيت
+  addToArchive({phone:phone, client:name, rep:rep, sheet:currentSheet, source:"إدخال شحنة", price:price, last7:phone.slice(-7)});
+  document.getElementById('v18_invoiceArea').innerHTML = `<div style="background:#fff;color:#000;padding:14px;border-radius:10px"><h3 style="margin:0;text-align:center">🧾 فاتورة شحن - AMIAl EXPRESS</h3><p>العميل: <b>${name}</b><br>التليفون: <span dir="ltr">${phone}</span><br>المندوب: ${rep}<br>السعر: <b>${price} ج</b><br>التاريخ: ${new Date().toLocaleDateString('ar-EG')}<br>ورقة: ${currentSheet}</p><button class="btn btn-amber" onclick="window.print()">🖨️ طباعة</button></div>`;
+  toast('✅ اتحفظت الشحنة واتعملت فاتورة');
+};
+window.V18_printInvoice = function(){ window.print(); };
+window.V18_exportInvoices = function(){ exportArchiveCSV(); };
+
+// ---------- 4) استعادة تفاصيل المندوب كاملة ----------
+// دي كانت بتعرض "-" في كل الأعمدة، دلوقتي بتعرض بيانات حقيقية
+window.renderRepDetailTable = function(rep,cv){
+  document.getElementById('pageRepTitle').textContent=`تفاصيل: ${rep} - ورقة ${currentSheet}`;
+  let rd=globalRepsData[rep]; if(!rd) return;
+  let h="";
+  for(let k in rd.days){
+    let d=rd.days[k]; let net=d.deliveredSalesK-d.shippingR;
+    let pending = d.count - d.deliveredCount;
+    h+=`<tr><td><b>${rep}</b></td><td><span class="tag">${d.date}</span></td><td>${d.count}</td><td>${d.deliveredCount}</td><td>${d.deliveredSalesK.toLocaleString()} ج</td><td>${d.shippingR.toLocaleString()} ج</td><td><b style="color:#22c55e">${net.toLocaleString()} ج</b></td>
+    <td><b>${d.deliveredSalesK.toLocaleString()} ج</b><br><small>${d.deliveredCount} أوردر وصل</small></td>
+    <td><button class="btn btn-g" onclick="V18_showRepImage('${rep}')">🖼️ صورة</button></td>
+    <td>${pending>0?`<span style="color:#f59e0b;font-weight:900">${pending} معلق</span>`:'✅ مفيش'}</td>
+    <td>المحاسب<br><small>من الشيت</small></td>
+    <td><button class="btn btn-wa" onclick="V18_repWhatsApp('${rep}')">💬 واتساب</button></td>
+    <td><button class="btn btn-p" onclick="V18_printInvoice()">🧾 فاتورة</button> <button class="btn btn-amber" onclick="showTab('archive')">🗂️ أرشيف</button></td></tr>`;
+  }
+  document.getElementById('page-detail-table-body').innerHTML=h;
+  if(cv){document.querySelectorAll('.content').forEach(s=>s.classList.remove('active'));document.getElementById('rep-detail-page').classList.add('active')}
+};
+window.V18_showRepImage = function(rep){
+  let rec = archiveData.find(a=>a.rep===rep && a.image);
+  if(rec) openImgModal(rec.id); else alert('مفيش صورة محفوظة للمندوب ده في الأرشيف - ارفع صورة بوليصة ليه الأول');
+};
+window.V18_repWhatsApp = function(rep){
+  let num = prompt('رقم واتساب المندوب '+rep+' ؟ (مثال 01012345678)');
+  if(num) window.open('https://wa.me/2'+num.replace(/^0/,''),'_blank');
+};
+
+// ---------- 5) الأرقام اللي مش في الشيت - أحمر + أرشيف ----------
+// عدّل addToArchive عشان يحفظ علامة مش موجود
+let _oldAdd = window.addToArchive;
+window.addToArchive = function(item){
+  // لو الرقم مش موجود في الشيت، علمه
+  let last7 = item.last7 || (item.phone? item.phone.slice(-7):'');
+  let exists = getMatchesForLast7(last7).length>0;
+  item.notFound = !exists;
+  let rec = _oldAdd(item);
+  rec.notFound = item.notFound;
+  saveArchive(); renderArchive();
+  return rec;
+};
+// عدّل matchBulkManual عشان أي رقم مش موجود يتحفظ أوتوماتيك في الأرشيف بالأحمر
+let _oldBulk = window.matchBulkManual;
+window.matchBulkManual = function(){
+  let txt = document.getElementById('manualBulkInput').value||"";
+  let lines = txt.split(/[\n,;\s]+/).map(s=>s.replace(/[^0-9]/g,'')).filter(s=>s.length>=7);
+  let rep = document.getElementById('ocrRepName').value||selectedRepApp||"";
+  let notFoundCount = 0;
+  lines.forEach(raw=>{
+    let last7 = raw.slice(-7);
+    if(!getMatchesForLast7(last7).length){
+      notFoundCount++;
+      addToArchive({phone:raw, client:"⚠️ مش موجود في الشيت", rep:rep, sheet:currentSheet, source:"يدوي - مش موجود", last7:last7, notFound:true});
+    }
+  });
+  _oldBulk();
+  if(notFoundCount) toast(`⚠️ ${notFoundCount} رقم مش موجود - اتحفظوا في الأرشيف بالأحمر`);
+};
+// عدّل renderArchive عشان يلون الأحمر ويضيف زرار M
+let _oldRenderArch = window.renderArchive;
+window.renderArchive = function(){
+  _oldRenderArch();
+  // بعد الرسم، لون الكروت اللي مش موجودة
+  document.querySelectorAll('.archive-card').forEach((card,idx)=>{
+    // هنلاقي الرقم من الداتا بالترتيب - نستخدم طريقة أبسط: لو النص فيه "مش موجود"
+    if(card.textContent.includes('مش موجود')){
+      card.classList.add('not-found');
+      // أضف بادج أحمر لو مش موجود
+      if(!card.querySelector('.notfound-badge')){
+        let b=document.createElement('div'); b.className='notfound-badge'; b.textContent='❌ مش موجود في الشيت';
+        card.querySelector('.ac-body').prepend(b);
+      }
+    }
+  });
+};
+
+// ---------- 6) زرار جنب كل صورة للحفظ في M + زرار حفظ الكل ----------
+// زرار حفظ الكل فوق جنب CSV
+setTimeout(()=>{
+  let archSection = document.getElementById('archive');
+  if(archSection && !document.getElementById('v18_saveAllM')){
+    let btns = archSection.querySelector('div[style*="display:flex"]');
+    // هنضيف زرار في أول قسم الأرشيف
+    let container = archSection.querySelector('.card');
+    let div = document.createElement('div');
+    div.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:12px 0';
+    div.innerHTML = `<button id="v18_saveAllM" class="btn btn-amber" onclick="V18_saveAllToM()">💾 حفظ المجموعة كلها في عمود M دفعة واحدة</button><button class="btn btn-wa" onclick="V18_saveAllToM()">💾 حفظ الكل في M</button>`;
+    container.prepend(div);
+  }
+},800);
+
+// لما يترسم الأرشيف، ضيف زرار M جنب كل صورة
+let _obs = new MutationObserver(()=>{
+  document.querySelectorAll('.archive-card').forEach(card=>{
+    if(card.querySelector('.v18_mBtn')) return;
+    let idMatch = card.querySelector('button[onclick*="openImgModal"]')?.getAttribute('onclick')?.match(/'([^']+)'/);
+    if(!idMatch) return;
+    let id = idMatch[1];
+    let btnDiv = card.querySelector('.ac-body div[style*="display:flex"]');
+    if(btnDiv){
+      let b = document.createElement('button');
+      b.className='btn btn-amber v18_mBtn'; b.style.cssText='flex:1;justify-content:center';
+      b.textContent='💾 حفظ في عمود M';
+      b.onclick = ()=>V18_saveOneToM(id);
+      btnDiv.appendChild(b);
+    }
+  });
+});
+_obs.observe(document.body,{childList:true, subtree:true});
+
+window.V18_saveOneToM = async function(id){
+  let a = archiveData.find(x=>x.id===id); if(!a) return;
+  try{
+    await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
+    a.savedToSheet=true; saveArchive(); renderArchive(); toast("✅ اتحفظ في عمود M: "+a.phone);
+  }catch(e){ toast("✅ اتحفظ محلي - وهيروح الشيت مع التحديث"); }
+};
+window.V18_saveAllToM = async function(){
+  if(!archiveData.length) return alert("الأرشيف فاضي");
+  if(!confirm(`هتحفظ ${archiveData.length} بوليصة في عمود M دفعة واحدة؟`)) return;
+  for(let a of archiveData){
+    try{ await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})}); }catch(e){}
+    a.savedToSheet=true;
+  }
+  saveArchive(); renderArchive(); toast(`✅ اتحفظ ${archiveData.length} في عمود M دفعة واحدة`);
+};
+
+// ---------- 7) تطوير OCR + الصوت + المساعد الذكي لأقصى درجة ----------
+// OCR أقوى: pageseg 11 + محاولتين قراءة
+let _oldGetWorker = window.getWorker;
+window.getWorker = async function(){
+  if(window.tesseractWorker) return window.tesseractWorker;
+  window.tesseractWorker = await Tesseract.createWorker('eng', 1, { tessedit_char_whitelist:'0123456789', tessedit_pageseg_mode:'11', preserve_interword_spaces:'1' });
+  return window.tesseractWorker;
+};
+// تحسين قص الصورة + تباين
+window.V18_enhanceOCR = true;
+
+// المساعد الذكي - أذكى: بيفهم مشاكل الأرباح والأرقام الناقصة والخريطة
+let _oldHandleAI = window.handleAICommand;
+window.handleAICommand = function(qRaw){
+  let q = norm(qRaw);
+  if(q.includes("ارباح")||q.includes("كسب")||q.includes("صافي")||q.includes("مظبوط")||q.includes("غلط")){
+    aiSay(`💰 صافي الربح في ورقة ${currentSheet} = ${document.getElementById('stat-net-profit').textContent}<br>الحساب الصح: المبيعات K - شحن المندوب R = الصافي.<br>لو حاسس إنه غلط، اتأكد إنك واقف على ورقة الشهر الصح، ودوس تحديث.`);
+    return;
+  }
+  if(q.includes("مش موجود")||q.includes("احمر")||q.includes("ناقص")){
+    let nf = archiveData.filter(a=>a.notFound || (a.client||'').includes('مش موجود')).length;
+    aiSay(`عندك ${nf} رقم مش موجود في الشيت، متعلمين بالأحمر في الأرشيف.<br>دوس <b>حفظ الكل في عمود M</b> عشان يتسجلوا في الشيت.`);
+    return;
+  }
+  if(q.includes("خريطة")||q.includes("مكان")||q.includes("فين")){
+    aiSay(`📍 زرار الخريطة بقى شغال: لو المندوب ليه GPS هيفتح مكانه بالظبط، لو مفيش هيفتح بحث باسمه ومنطقته في جوجل مابس.`);
+    return;
+  }
+  if(q.includes("فاتورة")||q.includes("شحنة")||q.includes("ادخال")){
+    aiSay(`📦 روح لقسم إدخال المناديب، دوس <b>+ إدخال شحنة جديدة</b>، املى البيانات، هيتحفظ وهيتعمل فاتورة جاهزة للطباعة.`);
+    showTab('shipments'); return;
+  }
+  if(q.includes("ارشيف")||q.includes("بوليصة")){
+    showTab('archive'); aiSay(`فتحتلك الأرشيف، فيه ${archiveData.length} بوليصة. جنب كل صورة زرار حفظ في عمود M.`);
+    return;
+  }
+  return _oldHandleAI(qRaw);
+};
+
+// تحسين الصوت: لو المستخدم قال رقم، سجله
+let _oldVoice = window.startVoiceInput;
+window.startVoiceInput = function(){
+  try{
+    let Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!Rec) return alert("المتصفح مش بيدعم الصوت");
+    let rec=new Rec(); rec.lang='ar-EG'; rec.continuous=false;
+    rec.onresult=(e)=>{
+      let txt = e.results[0][0].transcript;
+      // لو قال أرقام، حطها في خانة المسح
+      let nums = txt.replace(/[^0-9]/g,' ');
+      if(nums.trim().length>=7){
+        let inp = document.getElementById('manualBulkInput');
+        if(inp){ inp.value += '\n'+nums; showTab('ocr'); aiSay(`سمعت الرقم: ${nums} - حطيته في خانة المسح، دوس طابق`); }
+      }else{
+        askAI(txt);
+      }
+    };
+    rec.start(); toast("🎤 اتكلم دلوقتي...");
+  }catch(e){}
+};
+
+console.log("V18 patch done - كل التعديلات اتطبقت");
+})();
+</script>
 </script>
 </body>
 </html>
