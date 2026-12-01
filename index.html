@@ -491,5 +491,142 @@ loadSheetPhones(true);
 loadLiveFromCloud();
 if('speechSynthesis' in window){ window.speechSynthesis.onvoiceschanged=()=>{ window.speechSynthesis.getVoices(); }; window.speechSynthesis.getVoices(); }
 </script>
+  <script>
+// ===== استرجاع اللايف + تطبيق المناديب V18.3 =====
+(function(){
+  // 1) رجع الزرارين في القايمة الجانبية
+  let nav = document.querySelector('.nav');
+  if(nav && !document.querySelector('[data-tab="live"]')){
+    let liveBtn = document.createElement('button');
+    liveBtn.setAttribute('data-tab','live');
+    liveBtn.innerHTML = '🟢 المناديب لايف <span class="tag" id="liveCount" style="background:#22c55e;color:#fff">0 أونلاين</span>';
+    liveBtn.onclick = ()=>showTab('live');
+    let repBtn = document.createElement('button');
+    repBtn.setAttribute('data-tab','repapp');
+    repBtn.innerHTML = '📱 تطبيق المناديب';
+    repBtn.onclick = ()=>showTab('repapp');
+    // حطهم بعد الرئيسية
+    nav.insertBefore(liveBtn, nav.children[1]);
+    nav.insertBefore(repBtn, nav.children[2]);
+    // فعل الضغط عليهم
+    [liveBtn, repBtn].forEach(b=>b.addEventListener('click', ()=>showTab(b.dataset.tab)));
+  }
+
+  // 2) رجع قسمي اللايف والتطبيق جوه الـ main - لو مش موجودين
+  let main = document.querySelector('main.main');
+  if(main && !document.getElementById('live')){
+    let liveSec = document.createElement('section');
+    liveSec.id='live'; liveSec.className='content';
+    liveSec.innerHTML = `
+    <div class="card"><h3>🟢 المناديب لايف - من الشيت</h3>
+    <p style="color:var(--muted)">بيقرا من ورقة <b>موقع_المناديب</b>. <span id="liveLastUpdate" style="color:#22c55e;font-weight:800"></span></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-wa" onclick="openQuickLink('live')">📍 فتح صفحة اللايف الأصلية</button>
+      <button class="btn btn-amber" onclick="openQuickLink('sheet')">📄 فتح الشيت</button>
+    </div>
+    <input id="liveSearch" class="search-box-big" placeholder="🔍 ابحث عن مندوب..." oninput="renderLive()"/>
+    <div id="liveSuggest" class="suggest-box"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-p" onclick="loadLiveFromCloud()">🔄 تحديث اللايف من الشيت</button>
+      <button class="btn btn-wa" onclick="showAllOnMap()">🗺️ فتح كل المواقع على الخريطة</button>
+      <button class="btn btn-g" onclick="clearLiveSearch()">✕ مسح البحث</button>
+    </div>
+    <div style="margin-top:10px">🟢 فاتحين: <b id="liveOnlineCount" style="color:#22c55e">0</b> | 📍 ليهم موقع: <b id="liveWithLocCount" style="color:#38bdf8">0</b> | 👥 إجمالي: <b id="liveTotalCount">0</b></div>
+    <div id="liveMap"></div><div class="live-grid" id="liveGrid"></div></div>`;
+    main.appendChild(liveSec);
+
+    let repSec = document.createElement('section');
+    repSec.id='repapp'; repSec.className='content';
+    repSec.innerHTML = `
+    <div class="card"><h3>📱 تطبيق المناديب</h3>
+    <input id="repAppRepSearch" class="search-box-big" placeholder="🔍 ابحث عن المندوب..." oninput="onRepSearchInput()"/>
+    <div id="repSuggest" class="suggest-box"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><button class="btn btn-p" onclick="renderRepApp()">عرض</button><span class="tag" id="repAppSelectedLabel">اختر مندوب</span></div>
+    <div id="repAppStats"></div><div id="repAppList"></div></div>`;
+    main.appendChild(repSec);
+  }
+
+  // 3) رجع لينكات اللايف والتطبيق في بوكس اللينكات السريعة
+  let linkBox = document.querySelector('aside .sidebar > div:nth-child(4)');
+  // طريقة أضمن: دور على بوكس فيه "لينك سريع"
+  let boxes = document.querySelectorAll('aside div');
+  let targetBox = null;
+  boxes.forEach(b=>{ if(b.textContent.includes('لينك سريع')) targetBox=b; });
+  if(targetBox && !document.getElementById('linkLive')){
+    targetBox.innerHTML = `
+    <b style="font-size:13px">🔗 لينكات سريعة</b>
+    <div style="margin-top:10px"><label style="font-size:11px;color:#94a3b8">📱 لينك تطبيق المناديب:</label><input id="linkRepApp" class="filter-input" style="margin:4px 0;font-size:11px" value="https://amilexprees-glitch.github.io/amial-rep-app/rep-app.html?v=3.4" oninput="saveQuickLinks()"><div style="display:flex;gap:6px"><button class="btn btn-p" style="flex:1;justify-content:center" onclick="openQuickLink('rep')">📱 فتح التطبيق</button><button class="btn btn-g" onclick="copyQuickLink('rep')">📋 نسخ</button></div></div>
+    <div style="margin-top:12px"><label style="font-size:11px;color:#94a3b8">📍 لينك اللايف:</label><input id="linkLive" class="filter-input" style="margin:4px 0;font-size:11px" value="https://amilexprees-glitch.github.io/amial-rep-app/live-map.html" oninput="saveQuickLinks()"><div style="display:flex;gap:6px"><button class="btn btn-wa" style="flex:1;justify-content:center" onclick="openQuickLink('live')">📍 فتح اللايف</button><button class="btn btn-g" onclick="copyQuickLink('live')">📋 نسخ</button></div></div>
+    <div style="margin-top:12px"><label style="font-size:11px;color:#94a3b8">📄 لينك الشيت:</label><input id="linkSheet" class="filter-input" style="margin:4px 0;font-size:11px" value="https://docs.google.com/spreadsheets/d/1dR7NLy94ZNleaife-kdeR_Q02b7brDjL_oXtAHDSReI/edit" oninput="saveQuickLinks()"><div style="display:flex;gap:6px"><button class="btn btn-amber" style="flex:1;justify-content:center" onclick="openQuickLink('sheet')">📄 فتح الشيت</button><button class="btn btn-g" onclick="copyQuickLink('sheet')">📋 نسخ</button></div></div>`;
+  }
+
+  // 4) رجع زراري اللايف والتطبيق في الهيدر
+  let topControls = document.querySelector('.top-controls');
+  if(topControls && !document.getElementById('v18_liveTopBtn')){
+    let b1 = document.createElement('button'); b1.id='v18_liveTopBtn'; b1.className='btn btn-wa'; b1.textContent='📍 فتح اللايف'; b1.onclick=()=>openQuickLink('live');
+    let b2 = document.createElement('button'); b2.id='v18_repTopBtn'; b2.className='btn btn-p'; b2.textContent='📱 فتح التطبيق'; b2.onclick=()=>openQuickLink('rep');
+    topControls.appendChild(b1); topControls.appendChild(b2);
+  }
+
+  // 5) ظبط دوال اللينكات عشان تفهم live و rep تاني
+  window.saveQuickLinks = function(){
+    if(document.getElementById('linkRepApp')) localStorage.setItem('amial_link_rep', document.getElementById('linkRepApp').value.trim());
+    if(document.getElementById('linkLive')) localStorage.setItem('amial_link_live', document.getElementById('linkLive').value.trim());
+    if(document.getElementById('linkSheet')) localStorage.setItem('amial_link_sheet', document.getElementById('linkSheet').value.trim());
+  };
+  window.openQuickLink = function(type){
+    let url="";
+    if(type==='rep') url=document.getElementById('linkRepApp')?.value.trim() || "https://amilexprees-glitch.github.io/amial-rep-app/rep-app.html";
+    else if(type==='live') url=document.getElementById('linkLive')?.value.trim() || "https://amilexprees-glitch.github.io/amial-rep-app/live-map.html";
+    else url=document.getElementById('linkSheet')?.value.trim() || LINK_SHEET;
+    if(!url.startsWith('http')) url='https://'+url;
+    window.open(url,'_blank');
+  };
+  window.copyQuickLink = function(type){
+    let url="";
+    if(type==='rep') url=document.getElementById('linkRepApp').value.trim();
+    else if(type==='live') url=document.getElementById('linkLive').value.trim();
+    else url=document.getElementById('linkSheet').value.trim();
+    navigator.clipboard.writeText(url).then(()=>toast("✅ تم نسخ اللينك"));
+  };
+
+  // 6) دوال اللايف الناقصة - عشان الخريطة تشتغل
+  window.clearLiveSearch = function(){ let el=document.getElementById('liveSearch'); if(el) el.value=""; liveSearchQuery=""; renderLive(); };
+  window.updateLiveSuggest = function(){ let names=[...new Set(liveReps.map(r=>r.name))]; let el=document.getElementById('liveSuggest'); if(el) el.innerHTML=names.slice(0,12).map(n=>`<button class="suggest-chip" onclick="selectLiveRep('${n}')">🟢 ${n}</button>`).join(""); };
+  window.selectLiveRep = function(name){ let el=document.getElementById('liveSearch'); if(el) el.value=name; liveSearchQuery=norm(name); renderLive(); focusRepOnMap(name); };
+
+  // 7) عدّل showTab عشان يفتح اللايف ويحدث الخريطة
+  let _oldShowTab = window.showTab;
+  window.showTab = function(tab){
+    _oldShowTab(tab);
+    if(tab==='live'){ setTimeout(()=>{ if(typeof initLiveMap==='function') initLiveMap(); loadLiveFromCloud(); },200); }
+  };
+
+  // 8) عدّل loadLiveFromCloud عشان يحدث العدادات
+  window.loadLiveFromCloud = async function(){
+    try{
+      let res = await fetch(`${WEB_APP_URL}?action=getRepsOverview&sheetName=${encodeURIComponent(currentSheet)}&_t=${Date.now()}`).then(r=>r.json());
+      if(!res || res.status!=="success") return;
+      liveReps = (res.reps||[]).map(r=>{
+        let lat=parseFloat(r.lat||""); let lng=parseFloat(r.lng||"");
+        let hasLoc=!isNaN(lat)&&!isNaN(lng)&&lat!==0;
+        return { name:r.repName, area:r.lastSeen||"", lat:hasLoc?lat:30.7865, lng:hasLoc?lng:31.0004, hasLoc:hasLoc, isOnline:r.consentStatus==="granted"&&hasLoc, orders:r.totalOrders||0, delivered:r.deliveredOrders||0 };
+      });
+      let online = liveReps.filter(r=>r.isOnline).length;
+      let lc=document.getElementById('liveCount'); if(lc) lc.textContent=online+" أونلاين";
+      if(document.getElementById('liveOnlineCount')) document.getElementById('liveOnlineCount').textContent=online;
+      if(document.getElementById('liveWithLocCount')) document.getElementById('liveWithLocCount').textContent=liveReps.filter(r=>r.hasLoc).length;
+      if(document.getElementById('liveTotalCount')) document.getElementById('liveTotalCount').textContent=liveReps.length;
+      if(document.getElementById('liveLastUpdate')) document.getElementById('liveLastUpdate').textContent="• آخر تحديث: "+new Date().toLocaleTimeString('ar-EG');
+      updateLiveSuggest(); renderLive();
+    }catch(e){}
+  };
+
+  // شغل اللايف أول ما الصفحة تفتح
+  setTimeout(()=>{ loadLiveFromCloud(); },800);
+  toast("✅ رجعنا اللايف والتطبيق تاني");
+  console.log("V18.3 live + app restored");
+})();
+</script>
 </body>
 </html>
