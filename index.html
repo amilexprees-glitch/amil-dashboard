@@ -879,5 +879,249 @@ setTimeout(()=>{
 
 console.log('OCR PRO MAX loaded - 4 engines + voting');
 </script>
+  <!-- ===== أميال GEMINI MAX - مساعد ذكي حقيقي ===== -->
+<style>
+.ai-thinking{display:flex;gap:4px;align-items:center;padding:10px;background:#0f172a;border:1px solid #a855f7;border-radius:14px;align-self:flex-start}
+.ai-thinking span{width:8px;height:8px;border-radius:50%;background:#a855f7;animation:aiBounce 1s infinite}
+.ai-thinking span:nth-child(2){animation-delay:.2s}.ai-thinking span:nth-child(3){animation-delay:.4s}
+@keyframes aiBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.ai-mic-active{animation:micPulse 1s infinite !important;background:#ef4444 !important;color:#fff !important}
+@keyframes micPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}100%{box-shadow:0 0 0 12px rgba(239,68,68,0)}}
+.ai-voice-bar{display:flex;gap:6px;align-items:center;padding:8px;background:#0f172a;border-top:1px solid #a855f7;font-size:11px}
+.voice-wave{display:flex;gap:2px;align-items:end;height:18px}
+.voice-wave i{width:3px;background:#22c55e;border-radius:2px;animation:wave 0.6s infinite}
+@keyframes wave{0%,100%{height:4px}50%{height:16px}}
+</style>
+
+<script>
+// ===== أميال GEMINI MAX - أقوى مساعد ذكي =====
+let AI_MEMORY = JSON.parse(localStorage.getItem('amial_ai_memory')||"[]"); // ذاكرة المحادثة
+let AI_LISTENING = false;
+let AI_RECOG = null;
+let AI_VOICE_MODE = false; // لو شغال، بيرد عليك بالصوت أوتوماتيك من غير ما تدوس
+
+// ---------- 1) ذاكرة - بيفتكر كل اللي قلته ----------
+function AI_saveMemory(role, text){
+  AI_MEMORY.push({role: role, text: String(text).slice(0,500), time: Date.now()});
+  if(AI_MEMORY.length > 30) AI_MEMORY = AI_MEMORY.slice(-30); // افتكر آخر 30 رسالة بس
+  localStorage.setItem('amial_ai_memory', JSON.stringify(AI_MEMORY));
+}
+function AI_getContext(){
+  // ابني سياق للمحادثة: مين انت + بيانات الشغل + آخر كلام
+  let sales = document.getElementById('stat-sales')?.textContent || '0';
+  let exp = document.getElementById('stat-expenses')?.textContent || '0';
+  let net = document.getElementById('stat-net-profit')?.textContent || '0';
+  let delivered = document.getElementById('stat-delivered-count')?.textContent || '0';
+  let repsCount = Object.keys(globalRepsData||{}).length;
+  let archCount = archiveData?.length || 0;
+  let notFound = archiveData?.filter(a=>a.notFound)?.length || 0;
+  let context = `انت أميال، مساعد ذكي مصري، بتتكلم عربي مصري بطلاقة وبطريقة ودودة ومختصرة.
+انت شغال في شركة شحن اسمها AMIAl EXPRESS.
+بيانات الشغل الحالية:
+- ورقة الشهر: ${currentSheet}
+- عدد التسليم: ${delivered}
+- المبيعات: ${sales}
+- شحن المندوب: ${exp}
+- صافي الربح = المبيعات - شحن المندوب = ${net}
+- عدد المناديب: ${repsCount}
+- عدد البوالص في الأرشيف: ${archCount}
+- أرقام مش موجودة في الشيت: ${notFound}
+- المندوب المختار: ${selectedRepApp||'مفيش'}
+
+قواعدك:
+- رد بالعربي المصري، بطلاقة، زي صاحبك.
+- لو سألك عن الأرباح، اشرح الحساب: المبيعات - شحن المندوب.
+- لو سألك عن مندوب، دور في البيانات.
+- لو سألك عن حاجة بره الشغل، رد عليه عادي زي Gemini.
+- خلي الرد قصير ومفيد، من غير رغي.
+- لو المستخدم قال رقم تليفون، سجله في خانة المسح.
+- استخدم إيموجي خفيف.
+`;
+  // ضيف آخر 10 رسائل من الذاكرة
+  let history = AI_MEMORY.slice(-10).map(m=>`${m.role==='user'?'المستخدم':'أميال'}: ${m.text}`).join('\n');
+  return context + "\n\nآخر كلام:\n" + history;
+}
+
+// ---------- 2) كلم Gemini بجد - مش ردود محفوظة ----------
+async function AI_askGemini(userText){
+  if(!GEMINI_KEY){
+    // من غير مفتاح: رد ذكي محلي متطور
+    return AI_localSmartReply(userText);
+  }
+  try{
+    let res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        contents:[{ parts:[{text: AI_getContext() + "\n\nالمستخدم بيقول دلوقتي: " + userText + "\n\nرد عليه:"}]}],
+        generationConfig:{temperature:0.8, maxOutputTokens:400}
+      })
+    });
+    let j = await res.json();
+    let txt = j.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    if(!txt) return AI_localSmartReply(userText);
+    return txt;
+  }catch(e){ console.log('Gemini AI error',e); return AI_localSmartReply(userText); }
+}
+
+// ---------- 3) رد ذكي محلي - لو مفيش مفتاح ----------
+function AI_localSmartReply(qRaw){
+  let q = norm(qRaw);
+  // فهم النية - مش كلمات محفوظة بس
+  if(q.includes('ارباح')||q.includes('كسب')||q.includes('صافي')||q.includes('مليار')||q.includes('فلوس')||q.includes('كسبنا')){
+    return `💰 <b>الأرباح في ورقة ${currentSheet}:</b><br>المبيعات = ${document.getElementById('stat-sales').textContent}<br>شحن المندوب = ${document.getElementById('stat-expenses').textContent}<br>صافي الربح = <b style="color:#22c55e">${document.getElementById('stat-net-profit').textContent}</b><br><br>الحساب: المبيعات - شحن المندوب = الصافي.<br>لو حاسس إن الرقم غريب، دوس تحديث وهتلاقيه اتظبط.`;
+  }
+  if(q.includes('مندوب')||q.includes('افضل')||q.includes('احسن')||q.includes('اكتر')||q.includes('مين')){
+    let reps = Object.entries(globalRepsData||{}).map(([n,d])=>({n, net: d.totalAmountJ - d.totalRepShippingR, count: d.deliveredCount})).sort((a,b)=>b.net-a.net);
+    if(!reps.length) return `لسه مفيش بيانات مناديب - دوس تحديث الأول.`;
+    let top = reps[0];
+    let list = reps.slice(0,3).map((r,i)=>`${i+1}. ${r.n} - صافي ${fmtNum(r.net)} - سلم ${r.count} أوردر`).join('<br>');
+    return `🏆 <b>أفضل المناديب:</b><br>${list}<br><br>عايز تفاصيل مندوب معين؟ قولي اسمه.`;
+  }
+  if(q.includes('ارشيف')||q.includes('بوليصة')||q.includes('مسح')||q.includes('صور')){
+    return `🗂️ الأرشيف فيه <b>${archiveData.length}</b> بوليصة، منهم <b>${archiveData.filter(a=>a.notFound).length}</b> مش موجودين في الشيت ومتعلمين بالأحمر.<br>دوس <b>حفظ الكل في عمود M</b> عشان يتسجلوا.<br>عايز أفتحلك الأرشيف؟`;
+  }
+  if(q.includes('خريطة')||q.includes('مكان')||q.includes('فين')||q.includes('لايف')){
+    return `📍 اللايف شغال - لو المندوب ليه GPS هفتحلك مكانه بالظبط، لو مفيش هفتح بحث باسمه ومنطقته في جوجل مابس.<br>قولي اسم المندوب وأنا أجيبلك مكانه.`;
+  }
+  if(q.includes('فاتورة')||q.includes('شحنة')||q.includes('ادخال')||q.includes('عميل جديد')){
+    return `📦 روح لقسم <b>إدخال الشحنات</b>، دوس <b>+ إدخال شحنة جديدة</b>، املى الاسم والتليفون والسعر، وهيتعمل فاتورة جاهزة للطباعة والواتساب.`;
+  }
+  if(q.includes('ocr')||q.includes('قراء')||q.includes('كاميرا')||q.includes('مش واضح')||q.includes('بيغلط')){
+    return `📷 <b>نصايح OCR PRO MAX عشان يقرأ صح:</b><br>1) قرب الكاميرا من الرقم بس، من غير أي كلام حواليه<br>2) الإضاءة تكون كويسة ومفيش ظل<br>3) لو مش واضح، اكتبه يدوي + Enter<br>4) دوس زرار <b>OCR PRO MAX</b> - ده بيقرا بـ 4 محركات وبيصوت عليهم<br>5) لو لسه بيغلط، هات مفتاح Gemini المجاني وحطه فوق`;
+  }
+  if(q.includes('سلام')||q.includes('اهلا')||q.includes('ازيك')||q.includes('عامل ايه')){
+    return `أهلاً بيك! 😊 أنا أميال، مبسوط إنك موجود.<br>عامل إيه النهاردة؟ عايز تعرف الأرباح، ولا ندور على مندوب، ولا نطابق بوالص؟`;
+  }
+  if(q.includes('شكرا')||q.includes('تمام')||q.includes('ممتاز')||q.includes('برافو')){
+    return `العفو! 😊 أنا هنا عشان أساعدك في أي حاجة.<br>عايز حاجة تانية؟`;
+  }
+  if(q.includes('مشكله')||q.includes('بايظ')||q.includes('غلط')||q.includes('مش شغال')){
+    return `قولي إيه اللي مش شغال بالظبط؟<br>الأرباح؟ الكاميرا؟ OCR؟ الأرشيف؟ الخريطة؟<br>وأنا هقولك الحل على طول.`;
+  }
+  if(q.includes('نكتة')||q.includes('ضحكني')||q.includes('زهقان')){
+    return `😂 مرة واحد مندوب شحن راح يوصل أوردر، العميل قاله: "اتأخرت ليه؟" قاله: "أصل GPS كان بيقولي لف وارجع تاني، وأنا سمعت كلامه!"<br><br>عايز نرجع للشغل؟ قولي كم الأرباح؟`;
+  }
+  // لو سأل عن أي حاجة تانية - رد عام ذكي
+  return `فهمتك، انت بتقول: "<b>${qRaw}</b>"<br><br>أنا أميال، أقدر أساعدك في:<br>💰 الأرباح - 🏆 أفضل مندوب - 🗂️ الأرشيف - 📷 OCR والكاميرا - 📍 مكان المندوب - 📦 إدخال شحنة<br><br>لو عايزني أرد على أي سؤال بره الشغل زي Gemini بالظبط، حط <b>مفتاح Gemini</b> في قسم OCR فوق، وأنا هبقى بكلمك زي Gemini تماماً.<br><br>قولي عايز إيه؟`;
+}
+
+// ---------- 4) غطي على askAI القديمة بالنسخة الذكية ----------
+let _oldAskAI = window.askAI;
+window.askAI = function(q){
+  if(!aiOpen) toggleAI(true);
+  aiUserSay(q);
+  AI_saveMemory('user', q);
+  // لو قال رقم تليفون، حطه في خانة المسح أوتوماتيك
+  let nums = String(q).replace(/[^0-9]/g,' ');
+  if(nums.trim().length>=7 && nums.trim().length<=11){
+    let inp = document.getElementById('manualBulkInput');
+    if(inp) inp.value += '\n' + nums.trim();
+    aiSay(`سمعت الرقم: <b dir="ltr">${nums.trim()}</b> - حطيته في خانة المسح، دوس <b>طابق</b> وهسجلهولك.`);
+    return;
+  }
+  // أوامر سريعة - تنفذ على طول من غير ما نستنى Gemini
+  let qn = norm(q);
+  if(qn.includes('افتح الارشيف')){ showTab('archive'); }
+  if(qn.includes('افتح الكاميرا')||qn.includes('افتح كاميرا')){ openDirectCameraModal(); }
+  if(qn.includes('حدث')||qn.includes('تحديث')){ forceRefresh(); }
+  if(qn.includes('افتح الشيت')){ openQuickLink('sheet'); }
+  // اعرض ... بيفكر
+  let box = document.getElementById('aiMessages');
+  let think = document.createElement('div'); think.className='ai-thinking'; think.id='aiThink';
+  think.innerHTML='<span></span><span></span><span></span> أميال بيفكر...';
+  box.appendChild(think); box.scrollTop=box.scrollHeight;
+  // اسأل Gemini أو الرد المحلي
+  AI_askGemini(q).then(reply=>{
+    let t = document.getElementById('aiThink'); if(t) t.remove();
+    aiSay(reply);
+    AI_saveMemory('ai', reply.replace(/<[^>]*>/g,''));
+    // لو وضع الصوت شغال، اقرأ الرد بصوت عالي أوتوماتيك
+    if(AI_VOICE_MODE) speakText(reply);
+  });
+};
+
+// ---------- 5) اسمع بطلاقة - زي META: بيسمعك على طول من غير ما تدوس كل مرة ----------
+function AI_toggleContinuousListen(){
+  AI_VOICE_MODE = !AI_VOICE_MODE;
+  let btn = document.getElementById('voiceBtn');
+  if(AI_VOICE_MODE){
+    if(btn) btn.textContent = '🎤 بسمعك... دوس للإيقاف';
+    if(btn) btn.classList.add('ai-mic-active');
+    AI_startListening();
+    aiSay('🎤 أنا بسمعك دلوقتي بطلاقة - اتكلم في أي حاجة، وهرد عليك بالصوت. دوس تاني عشان توقفني.');
+  }else{
+    if(btn) btn.textContent = '🔊 صوت';
+    if(btn) btn.classList.remove('ai-mic-active');
+    if(AI_RECOG) { try{ AI_RECOG.stop(); }catch(e){} }
+    AI_LISTENING = false;
+  }
+}
+function AI_startListening(){
+  try{
+    let Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!Rec){ alert('المتصفح مش بيدعم الصوت - جرب Chrome'); AI_VOICE_MODE=false; return; }
+    if(AI_RECOG) { try{ AI_RECOG.stop(); }catch(e){} }
+    AI_RECOG = new Rec();
+    AI_RECOG.lang = 'ar-EG';
+    AI_RECOG.continuous = true; // بيسمع على طول، مش مرة واحدة
+    AI_RECOG.interimResults = false;
+    AI_RECOG.onresult = (e)=>{
+      let txt = e.results[e.results.length-1][0].transcript;
+      if(!txt.trim()) return;
+      // لو قال "يا أميال" أو أي كلام، رد عليه
+      askAI(txt);
+    };
+    AI_RECOG.onerror = (e)=>{ console.log('mic error',e); };
+    AI_RECOG.onend = ()=>{
+      // لو لسه في وضع الصوت، شغله تاني أوتوماتيك - عشان يفضل سامعك
+      if(AI_VOICE_MODE){ setTimeout(()=>{ try{ AI_RECOG.start(); }catch(e){} },500); }
+    };
+    AI_RECOG.start();
+    AI_LISTENING = true;
+  }catch(e){ console.log(e); }
+}
+// غطي على زرار الصوت القديم بالنسخة الجديدة
+setTimeout(()=>{
+  let vb = document.getElementById('voiceBtn');
+  if(vb){
+    vb.onclick = ()=>AI_toggleContinuousListen();
+    vb.textContent = '🎤 اسمعني بطلاقة';
+    vb.title = 'دوس مرة واحدة، وهفضل سامعك على طول زي Meta AI';
+  }
+  // غطي على زرار الميك في خانة الكتابة برضه
+  let micBtns = document.querySelectorAll('button[onclick="startVoiceInput()"]');
+  micBtns.forEach(b=>{ b.setAttribute('onclick','AI_toggleContinuousListen()'); b.textContent='🎤 اسمعني'; });
+  // ضيف شريط موجات صوتية تحت رسائل أميال
+  let panel = document.getElementById('aiPanel');
+  if(panel && !document.getElementById('aiVoiceBar')){
+    let bar = document.createElement('div'); bar.id='aiVoiceBar'; bar.className='ai-voice-bar';
+    bar.innerHTML = `<span>🎤 <b>وضع الطلاقة:</b> دوس <b>اسمعني بطلاقة</b> وهفضل سامعك على طول، وهرد عليك بالصوت من غير ما تكتب.</span><div class="voice-wave"><i></i><i></i><i></i><i></i><i></i></div>`;
+    panel.insertBefore(bar, panel.querySelector('.ai-input-row'));
+  }
+},800);
+
+// ---------- 6) رد بالصوت بطلاقة - صوت مصري طبيعي ----------
+let _oldSpeak = window.speakText;
+window.speakText = function(text){
+  if(!voiceEnabled) return;
+  unlockVoice();
+  try{
+    let clean = String(text).replace(/<[^>]*>/g,'').replace(/🤖|✅|⚠️|📍|📱|💰|🏆|📉|🔄|🧾|👤|📞|😊|🎤/g,'').trim().slice(0,400);
+    if(!clean) return;
+    window.speechSynthesis.cancel();
+    let u = new SpeechSynthesisUtterance(clean);
+    let voices = window.speechSynthesis.getVoices();
+    // دور على صوت عربي مصري الأول، ثم عربي، ثم أي صوت
+    let arVoice = voices.find(v=>v.lang==='ar-EG') || voices.find(v=>v.lang && v.lang.toLowerCase().startsWith('ar')) || voices.find(v=>v.name.toLowerCase().includes('arabic')) || voices[0];
+    if(arVoice){ u.voice = arVoice; u.lang = arVoice.lang; } else { u.lang = 'ar-EG'; }
+    u.rate = 1.0; // سرعة طبيعية - مش بطيئة زي القديم
+    u.pitch = 1.0;
+    u.volume = 1.0;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+};
+
+console.log('أميال GEMINI MAX loaded - بيسمع ويرد بطلاقة');
+</script>
 </body>
 </html>
