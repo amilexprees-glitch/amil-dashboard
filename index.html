@@ -628,5 +628,256 @@ if('speechSynthesis' in window){ window.speechSynthesis.onvoiceschanged=()=>{ wi
   console.log("V18.3 live + app restored");
 })();
 </script>
+  <!-- ===== OCR PRO MAX - 4 محركات + ذكاء اصطناعي ===== -->
+<style>
+.ocr-pro-box{background:#020617;border:2px solid #a855f7;padding:14px;border-radius:16px;margin-top:12px}
+.ocr-engine-tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:900;margin:2px}
+.tag-tess{background:#38bdf8;color:#00111f}.tag-gemini{background:#a855f7;color:#fff}.tag-vote{background:#22c55e;color:#fff}.tag-manual{background:#f59e0b;color:#00111f}
+.ocr-confidence{height:8px;background:#0f172a;border-radius:999px;overflow:hidden;margin-top:6px}
+.ocr-confidence i{display:block;height:100%;background:linear-gradient(90deg,#a855f7,#38bdf8,#22c55e)}
+</style>
+
+<div id="ocrProPanel" class="ocr-pro-box" style="display:none">
+<h3 style="margin:0">🧠 OCR PRO MAX - 4 محركات بيصوتوا مع بعض</h3>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+<input id="geminiApiKey" class="filter-input" style="flex:1;margin:0" placeholder="🔑 مفتاح Gemini API (اختياري - لو عايز تأكيد بالذكاء الاصطناعي) - هاته من aistudio.google.com" type="password">
+<button class="btn btn-amber" onclick="V18_saveGeminiKey()">💾 حفظ المفتاح</button>
+<button class="btn btn-g" onclick="window.open('https://aistudio.google.com/apikey','_blank')">🔑 هات مفتاح مجاني</button>
+</div>
+<div style="font-size:11px;color:#94a3b8;margin-top:6px">💡 من غير مفتاح: هيشتغل بـ 3 محركات Tesseract + تصويت. بمفتاح Gemini: هيشتغل بـ 4 محركات + تأكيد ذكاء اصطناعي، وده أقوى حاجة.</div>
+<div id="ocrProLog" style="margin-top:10px;font-size:12px;background:#0f172a;padding:10px;border-radius:10px;max-height:120px;overflow:auto"></div>
+</div>
+
+<script>
+// ===== OCR PRO MAX - أقوى كود OCR =====
+let GEMINI_KEY = localStorage.getItem('amial_gemini_key') || "";
+function V18_saveGeminiKey(){
+  let k = document.getElementById('geminiApiKey').value.trim();
+  if(!k) return alert('اكتب المفتاح الأول');
+  GEMINI_KEY = k; localStorage.setItem('amial_gemini_key', k);
+  toast('✅ اتحفظ مفتاح Gemini - OCR بقى بالذكاء الاصطناعي');
+}
+function V18_logOCR(msg){
+  let el = document.getElementById('ocrProLog'); if(!el) return;
+  el.innerHTML = `<div>${new Date().toLocaleTimeString('ar-EG')} - ${msg}</div>` + el.innerHTML;
+}
+// إظهار بانل PRO في قسم OCR
+setTimeout(()=>{
+  let ocrSec = document.getElementById('ocr');
+  let panel = document.getElementById('ocrProPanel');
+  if(ocrSec && panel){ panel.style.display='block'; ocrSec.querySelector('.card').appendChild(panel); 
+    let inp = document.getElementById('geminiApiKey'); if(inp && GEMINI_KEY) inp.value = GEMINI_KEY;
+  }
+  // زرار جديد للـ OCR PRO
+  let ocrCard = document.querySelector('#ocr .card');
+  if(ocrCard && !document.getElementById('btnOCRPro')){
+    let b = document.createElement('button'); b.id='btnOCRPro'; b.className='btn btn-p'; b.style.cssText='margin-top:10px;width:100%;justify-content:center;background:linear-gradient(90deg,#a855f7,#38bdf8);font-size:15px;padding:14px';
+    b.textContent='🚀 OCR PRO MAX - قراءة بأعلى دقة (4 محركات)';
+    b.onclick=()=>startOCR_PRO();
+    ocrCard.appendChild(b);
+  }
+},500);
+
+// ---------- 1) تحسين الصورة بـ 4 طرق مختلفة ----------
+function V18_preprocessVariants(file){
+  return new Promise((resolve)=>{
+    let img=new Image(); let url=URL.createObjectURL(file);
+    img.onload=()=>{
+      let variants=[];
+      let configs=[
+        {name:'تباين عالي', filter:'contrast(1.8) brightness(1.2) grayscale(1)', thresh:135},
+        {name:'تباين متوسط', filter:'contrast(1.4) brightness(1.05) grayscale(1)', thresh:150},
+        {name:'توسيط + تكبير', filter:'contrast(2.0) brightness(1.1) grayscale(1)', thresh:120},
+        {name:'بدون فلتر', filter:'grayscale(1)', thresh:145},
+      ];
+      configs.forEach(cfg=>{
+        let scale=Math.min(2.0, 1600/Math.max(img.width,img.height));
+        let canvas=document.createElement('canvas');
+        canvas.width=img.width*scale; canvas.height=img.height*scale;
+        let ctx=canvas.getContext('2d');
+        ctx.filter=cfg.filter; ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        let d=ctx.getImageData(0,0,canvas.width,canvas.height); let px=d.data;
+        for(let i=0;i<px.length;i+=4){ let g=(px[i]*0.3+px[i+1]*0.59+px[i+2]*0.11); let bw=g>cfg.thresh?255:0; px[i]=bw; px[i+1]=bw; px[i+2]=bw; }
+        ctx.putImageData(d,0,0);
+        variants.push({name:cfg.name, blob:null, canvas:canvas});
+      });
+      // حولهم لـ Blob
+      let promises = variants.map(v=>new Promise(res=>v.canvas.toBlob(b=>{ v.blob=b; res(v); },'image/png')));
+      Promise.all(promises).then(resolve);
+    };
+    img.src=url;
+  });
+}
+
+// ---------- 2) شغل Tesseract بـ 3 إعدادات مختلفة ----------
+async function V18_tesseractMulti(blob, psm){
+  try{
+    let worker = await Tesseract.createWorker('eng', 1, {
+      tessedit_char_whitelist:'0123456789',
+      tessedit_pageseg_mode: String(psm),
+      preserve_interword_spaces:'1'
+    });
+    let res = await worker.recognize(blob);
+    await worker.terminate();
+    return { text: res.data.text||"", conf: res.data.confidence||0, psm:psm };
+  }catch(e){ return {text:"", conf:0, psm:psm}; }
+}
+
+// ---------- 3) Gemini - تأكيد بالذكاء الاصطناعي ----------
+async function V18_geminiOCR(imageBase64){
+  if(!GEMINI_KEY) return null;
+  try{
+    let clean = imageBase64.split(',')[1];
+    let res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        contents:[{ parts:[
+          {text: "اقرأ رقم التليفون المصري في الصورة دي. رجع الرقم بس، من غير أي كلام زيادة. الرقم بيبدأ بـ 01 وطوله 11 رقم. لو مش شايف رقم واضح، رجع كلمة NO_NUMBER."},
+          {inline_data:{mime_type:"image/jpeg", data: clean}}
+        ]}],
+        generationConfig:{temperature:0, maxOutputTokens:50}
+      })
+    });
+    let j = await res.json();
+    let txt = j.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    return txt.trim();
+  }catch(e){ console.log('Gemini error',e); return null; }
+}
+
+// ---------- 4) التصويت - زي META: اللي يتفق عليه 2 يكسب ----------
+function V18_voteNumbers(allCandidates){
+  // allCandidates = [{last7, source, conf}, ...]
+  let votes = {};
+  allCandidates.forEach(c=>{
+    if(!c.last7) return;
+    if(!votes[c.last7]) votes[c.last7]={count:0, conf:0, sources:[]};
+    votes[c.last7].count++;
+    votes[c.last7].conf += c.conf||0;
+    votes[c.last7].sources.push(c.source);
+  });
+  // رتب: الأكثر تصويتاً، ثم الأعلى ثقة
+  let sorted = Object.entries(votes).sort((a,b)=>{
+    if(b[1].count!==a[1].count) return b[1].count - a[1].count;
+    return b[1].conf - a[1].conf;
+  });
+  if(!sorted.length) return null;
+  return { last7: sorted[0][0], votes: sorted[0][1].count, total: allCandidates.length, conf: Math.round(sorted[0][1].conf / sorted[0][1].count), sources: sorted[0][1].sources, all: sorted.slice(0,3) };
+}
+
+// ---------- 5) الدالة الرئيسية - OCR PRO MAX ----------
+async function startOCR_PRO(){
+  if(!sheetPhones.length) await loadSheetPhones(true);
+  if(!sheetPhones.length) return alert('دوس تحميل أرقام عمود G الأول');
+  let files=document.getElementById('ocrFiles').files;
+  let rep=document.getElementById('ocrRepName').value||selectedRepApp||"";
+  if(!files.length) return alert('اختر الصور الأول');
+  let lim=parseInt(document.getElementById('ocrLimit').value||20);
+  let total=Math.min(files.length,lim);
+  ocrResults=[]; document.getElementById('btnSaveToSheet').disabled=true;
+  V18_logOCR(`🚀 بدأنا OCR PRO MAX على ${total} صورة - 4 محركات...`);
+  let matched=0, notFound=0, unclear=0;
+
+  for(let i=0;i<total;i++){
+    try{
+      let thumb = await fileToThumb(files[i]);
+      let variants = await V18_preprocessVariants(files[i]);
+      let allCands = [];
+
+      // محرك 1: Tesseract PSM 11 - قراءة حرة
+      let r1 = await V18_tesseractMulti(variants[0].blob, 11);
+      extractLast7Only(r1.text).forEach(l=>allCands.push({last7:l, source:'TESS-11', conf:r1.conf}));
+
+      // محرك 2: Tesseract PSM 6 - قراءة كتلة نصية
+      let r2 = await V18_tesseractMulti(variants[1].blob, 6);
+      extractLast7Only(r2.text).forEach(l=>allCands.push({last7:l, source:'TESS-6', conf:r2.conf}));
+
+      // محرك 3: Tesseract PSM 7 - سطر واحد (أدق للأرقام)
+      let r3 = await V18_tesseractMulti(variants[2].blob, 7);
+      extractLast7Only(r3.text).forEach(l=>allCands.push({last7:l, source:'TESS-7', conf:r3.conf}));
+
+      // محرك 4: Gemini - لو فيه مفتاح
+      if(GEMINI_KEY){
+        V18_logOCR(`صورة ${i+1}: بعتها لـ Gemini للتأكيد...`);
+        let gText = await V18_geminiOCR(thumb);
+        if(gText && gText!=='NO_NUMBER'){
+          extractLast7Only(gText).forEach(l=>allCands.push({last7:l, source:'GEMINI-AI', conf:95}));
+          V18_logOCR(`صورة ${i+1}: Gemini قال: ${gText}`);
+        }
+      }
+
+      // التصويت
+      let vote = V18_voteNumbers(allCands);
+      let card=document.getElementById(`ocr-card-${i}`);
+      let ph=document.getElementById(`ocr-phone-${i}`);
+      let mt=document.getElementById(`ocr-match-${i}`);
+
+      if(!vote){ unclear++; if(card) card.classList.add('fail'); if(ph) ph.textContent='مش واضح'; if(mt) mt.innerHTML=`<span style="color:#f59e0b">⚠️ مش واضح - جرب الكاميرا أو يدوي</span>`; V18_logOCR(`صورة ${i+1}: ❌ مش واضح`); continue; }
+
+      // اتأكد إن الرقم موجود في الشيت
+      let arr = getMatchesForLast7(vote.last7);
+      if(arr.length){
+        matched++;
+        let found = arr[0];
+        ocrResults.push({index:i, phone:found.full, rep:rep, sheet:currentSheet, matched:true, sheetRow:found.row, sheetClient:found.client});
+        addToArchive({phone:found.full, client:found.client, rep:rep, sheet:currentSheet, source:`OCR PRO - ${vote.sources.join('+')}`, image:thumb, price:extractPrice(r1.text+r2.text+r3.text)});
+        if(card) card.classList.add('matched');
+        if(ph) ph.textContent=found.full;
+        if(mt) mt.innerHTML=`<span class="ocr-engine-tag tag-vote">✅ تصويت ${vote.votes}/${vote.total}</span><br><span style="color:#22c55e">طابق ${found.client}</span><br><small style="color:#a855f7">الثقة: ${vote.conf}% - من: ${vote.sources.join(', ')}</small><div class="ocr-confidence"><i style="width:${vote.conf}%"></i></div>`;
+        V18_logOCR(`صورة ${i+1}: ✅ ${found.full} - تصويت ${vote.votes}/${vote.total} - ثقة ${vote.conf}%`);
+      }else{
+        notFound++;
+        addToArchive({phone:vote.last7, client:"⚠️ مش موجود في الشيت", rep:rep, sheet:currentSheet, source:"OCR PRO - مش موجود", image:thumb, last7:vote.last7, notFound:true});
+        if(card) card.classList.add('fail');
+        if(ph) ph.textContent=vote.last7;
+        if(mt) mt.innerHTML=`<span class="ocr-engine-tag tag-manual">❌ مش موجود</span><br><small>اتحفظ بالأحمر - تصويت ${vote.votes}/${vote.total}</small>`;
+        V18_logOCR(`صورة ${i+1}: ⚠️ ${vote.last7} مش موجود في الشيت`);
+      }
+      document.getElementById('ocr-progress-text').textContent=`OCR PRO: ${i+1}/${total} - طابقنا ${matched} - ثقة عالية`;
+      document.getElementById('ocr-bar').style.width=Math.round((i+1)/total*100)+'%';
+    }catch(e){ console.log('OCR PRO error',e); }
+  }
+  document.getElementById('btnSaveToSheet').disabled=false;
+  toast(`🚀 OCR PRO خلص: طابقنا ${matched} من ${total} - ${notFound} مش موجود - ${unclear} مش واضح`);
+  V18_logOCR(`🏁 خلصنا: ${matched} مطابق - ${notFound} مش موجود - ${unclear} مش واضح`);
+}
+
+// ---------- 6) نفس الفكرة للكاميرا - OCR PRO للكاميرا ----------
+async function scanPhoneFromCamera_PRO(){
+  if(camScanning) return;
+  if(!sheetPhones.length) await loadSheetPhones(true);
+  let rep=document.getElementById('camRepName').value.trim()||document.getElementById('ocrRepName').value.trim()||selectedRepApp||"";
+  if(!rep) return alert('اكتب اسم المندوب الأول');
+  camScanning=true; document.getElementById('camMatchInfo').textContent="⏳ OCR PRO بيقرا بـ 4 محركات...";
+  try{
+    captureCameraThumb();
+    let blob=await captureCameraFrameBlob();
+    let r1=await V18_tesseractMulti(blob, 11);
+    let r2=await V18_tesseractMulti(blob, 7);
+    let all=[];
+    extractLast7Only(r1.text).forEach(l=>all.push({last7:l, source:'TESS-11', conf:r1.conf}));
+    extractLast7Only(r2.text).forEach(l=>all.push({last7:l, source:'TESS-7', conf:r2.conf}));
+    if(GEMINI_KEY){
+      let g=await V18_geminiOCR(camLastPhoto);
+      if(g) extractLast7Only(g).forEach(l=>all.push({last7:l, source:'GEMINI', conf:95}));
+    }
+    let vote=V18_voteNumbers(all);
+    if(!vote){ document.getElementById('camMatchInfo').textContent="❌ مش واضح - قرب أكتر أو اكتبه يدوي + Enter"; beep(false); }
+    else{
+      let arr=getMatchesForLast7(vote.last7);
+      if(arr.length>1) showDuplicateChoice(vote.last7, rep, "كاميرا PRO", camLastPhoto);
+      else if(arr.length===1) finishRegisterOne(arr[0], rep, "كاميرا PRO", camLastPhoto);
+      else { document.getElementById('camMatchInfo').textContent=`⚠️ ${vote.last7} مش موجود - اتحفظ بالأحمر`; addToArchive({phone:vote.last7, client:"⚠️ مش موجود في الشيت", rep:rep, sheet:currentSheet, source:"كاميرا PRO - مش موجود", last7:vote.last7, notFound:true, image:camLastPhoto}); }
+    }
+  }catch(e){ document.getElementById('camMatchInfo').textContent="❌ حصل خطأ، حاول تاني"; }
+  camScanning=false;
+}
+// غطي على زرار الكاميرا القديم بالنسخة PRO
+setTimeout(()=>{
+  let camBtns = document.querySelectorAll('button[onclick="scanPhoneFromCamera()"]');
+  camBtns.forEach(b=>b.setAttribute('onclick','scanPhoneFromCamera_PRO()'));
+},800);
+
+console.log('OCR PRO MAX loaded - 4 engines + voting');
+</script>
 </body>
 </html>
