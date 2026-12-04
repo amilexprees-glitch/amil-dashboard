@@ -1504,5 +1504,290 @@ setTimeout(()=>{
 
 console.log('V20 duplicate fix loaded - حفظ بالصف مش بالرقم');
 </script>
+  <script>
+// ===== تطبيق المناديب ULTRA - تحكم كامل V21 =====
+let REP_CONTROL = JSON.parse(localStorage.getItem('amial_rep_control')||"{}"); // {repName: {phone, active, note, lastMsg}}
+let REP_SELECTED = "";
+
+function V21_saveControl(){ localStorage.setItem('amial_rep_control', JSON.stringify(REP_CONTROL)); }
+
+// 1) بناء لوحة التحكم الكاملة جوه قسم تطبيق المناديب
+setTimeout(()=>{
+  let sec = document.getElementById('repapp');
+  if(!sec) return;
+  sec.innerHTML = `
+  <div class="card" style="border:2px solid #22c55e">
+    <h3 style="margin:0">📱 تطبيق المناديب - لوحة تحكم كاملة ULTRA</h3>
+    <p style="color:var(--muted);font-size:13px">شوف كل مندوب، أوردراته، فلوسه، موقعه، وابعتله إشعار أو فويس - من هنا بس</p>
+
+    <!-- بحث + فلاتر -->
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <input id="repAppRepSearch" class="search-box-big" style="flex:1;min-width:200px" placeholder="🔍 ابحث عن مندوب..." oninput="V21_renderReps()"/>
+      <select id="repFilterStatus" class="select-input" style="width:160px;margin:0" onchange="V21_renderReps()">
+        <option value="">كل المناديب</option>
+        <option value="active">✅ شغالين بس</option>
+        <option value="paused">⏸️ الموقوفين</option>
+        <option value="top">🏆 الأعلى ربح</option>
+      </select>
+      <select id="repSortBy" class="select-input" style="width:160px;margin:0" onchange="V21_renderReps()">
+        <option value="net">ترتيب: الأعلى ربح</option>
+        <option value="count">ترتيب: الأكثر أوردر</option>
+        <option value="rate">ترتيب: الأعلى نسبة</option>
+        <option value="name">ترتيب: بالاسم</option>
+      </select>
+      <button class="btn btn-p" onclick="V21_renderReps()">🔄 تحديث</button>
+    </div>
+    <div id="repSuggest" class="suggest-box"></div>
+
+    <!-- إحصائيات عامة -->
+    <div class="stats" id="v21_repStats" style="margin-top:12px"></div>
+
+    <!-- إرسال جماعي -->
+    <div style="background:#020617;border:2px solid #a855f7;padding:14px;border-radius:14px;margin-top:12px">
+      <b style="color:#a855f7">📣 إرسال جماعي لكل المناديب</b>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <input id="v21_broadcastText" class="filter-input" style="flex:1;margin:0;min-width:220px" placeholder="اكتب رسالة لكل المناديب... مثال: يا رجالة النهاردة في شغل كتير، شدوا حيلكم 💪">
+        <button class="btn btn-wa" onclick="V21_broadcastWhatsApp()">💬 واتساب للكل</button>
+        <button class="btn btn-p" onclick="V21_broadcastVoice()">🎤 فويس للكل</button>
+        <button class="btn btn-amber" onclick="V21_broadcastCopy()">📋 نسخ الرسالة</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn btn-g" onclick="V21_quickMsg('يا رجالة، النهاردة في شغل كتير، اللي جاهز يرد عليا')">💪 شغل كتير النهاردة</button>
+        <button class="btn btn-g" onclick="V21_quickMsg('فكركم: سلموا الأوردرات واكدوا التسليم على التطبيق')">✅ تذكير بالتسليم</button>
+        <button class="btn btn-g" onclick="V21_quickMsg('اللي عنده مشكلة في أي أوردر يكلمني فورا')">⚠️ اللي عنده مشكلة يكلمني</button>
+        <button class="btn btn-g" onclick="V21_quickMsg('شكرا يا رجالة على مجهودكم النهاردة، ربنا يبارك فيكم')">❤️ شكرا يا رجالة</button>
+      </div>
+    </div>
+
+    <!-- قايمة المناديب -->
+    <div id="v21_repList" style="margin-top:14px"></div>
+    <div id="repAppList"></div>
+    <div id="repAppStats"></div>
+  </div>
+
+  <!-- مودال تفاصيل مندوب -->
+  <div id="v21_repModal" class="modal-overlay" style="z-index:10005;display:none">
+    <div class="modal-card" style="max-width:560px;border:2px solid #22c55e">
+      <h3 id="v21_repModalTitle" style="margin:0">مندوب</h3>
+      <div id="v21_repModalBody"></div>
+      <button class="btn btn-red" style="width:100%;justify-content:center;margin-top:12px" onclick="document.getElementById('v21_repModal').style.display='none'">إغلاق</button>
+    </div>
+  </div>`;
+  V21_renderReps();
+},600);
+
+// 2) رسم قايمة المناديب كلها - كارت لكل مندوب
+window.V21_renderReps = function(){
+  let q = norm(document.getElementById('repAppRepSearch')?.value||"");
+  let filter = document.getElementById('repFilterStatus')?.value||"";
+  let sortBy = document.getElementById('repSortBy')?.value||"net";
+  let listEl = document.getElementById('v21_repList');
+  let statsEl = document.getElementById('v21_repStats');
+  if(!listEl) return;
+  let reps = Object.entries(globalRepsData||{}).map(([name,d])=>{
+    let net = d.totalAmountJ - d.totalRepShippingR;
+    let rate = d.totalCount ? Math.round(d.deliveredCount/d.totalCount*100) : 0;
+    let ctrl = REP_CONTROL[name] || {phone:"", active:true, note:""};
+    return {name, ...d, net, rate, ctrl};
+  });
+  // فلتر
+  if(q) reps = reps.filter(r=>norm(r.name).includes(q));
+  if(filter==='active') reps = reps.filter(r=>r.ctrl.active!==false);
+  if(filter==='paused') reps = reps.filter(r=>r.ctrl.active===false);
+  if(filter==='top') reps = reps.slice(0,3);
+  // ترتيب
+  if(sortBy==='net') reps.sort((a,b)=>b.net-a.net);
+  if(sortBy==='count') reps.sort((a,b)=>b.totalCount-a.totalCount);
+  if(sortBy==='rate') reps.sort((a,b)=>b.rate-a.rate);
+  if(sortBy==='name') reps.sort((a,b)=>a.name.localeCompare(b.name));
+  // إحصائيات
+  let totalNet = reps.reduce((s,r)=>s+r.net,0);
+  let totalOrders = reps.reduce((s,r)=>s+r.totalCount,0);
+  let totalDelivered = reps.reduce((s,r)=>s+r.deliveredCount,0);
+  if(statsEl) statsEl.innerHTML = `
+    <div class="stat"><div class="label">عدد المناديب</div><div class="value">${reps.length}</div></div>
+    <div class="stat"><div class="label">إجمالي الأوردرات</div><div class="value">${totalOrders}</div></div>
+    <div class="stat"><div class="label">المسلمة</div><div class="value" style="color:#22c55e">${totalDelivered}</div></div>
+    <div class="stat"><div class="label">صافي ربح المناديب</div><div class="value" style="color:#22c55e">${fmtNum(totalNet)}</div></div>`;
+  // اقتراحات
+  let sug = document.getElementById('repSuggest');
+  if(sug) sug.innerHTML = Object.keys(globalRepsData||{}).slice(0,10).map(n=>`<button class="suggest-chip" onclick="V21_openRep('${n}')">👤 ${n}</button>`).join("");
+  if(!reps.length){ listEl.innerHTML = `<p style="text-align:center;color:#94a3b8;padding:30px">مفيش مناديب - دوس تحديث أو غير ورقة الشهر</p>`; return; }
+  listEl.innerHTML = reps.map((r,i)=>{
+    let live = liveReps?.find(x=>norm(x.name)===norm(r.name));
+    let locTxt = live?.hasLoc ? `📍 ليه GPS` : `📍 مفيش GPS`;
+    let activeBadge = r.ctrl.active===false ? `<span style="background:#ef4444;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900">⏸️ موقوف</span>` : `<span style="background:#22c55e;color:#fff;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:900">✅ شغال</span>`;
+    let medal = i===0 ? '🥇' : i===1 ? '🥈' : i===2 ? '🥉' : `#${i+1}`;
+    return `<div class="card" style="margin-bottom:12px;border:1px solid ${r.ctrl.active===false?'#ef4444':'var(--line)'};background:${r.ctrl.active===false?'rgba(239,68,68,.06)':'#0f172a'}">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div><b style="font-size:16px">${medal} ${r.name}</b> ${activeBadge} <span style="font-size:11px;color:#94a3b8">${locTxt} ${live?`• ${live.delivered}/${live.orders} لايف`:''}</span><br>
+        <span style="font-size:12px;color:#94a3b8">📞 ${r.ctrl.phone||'مفيش رقم - دوس تعديل وحط رقمه'} ${r.ctrl.note?`• 📝 ${r.ctrl.note}`:''}</span></div>
+        <div style="text-align:left"><b style="color:#22c55e">${fmtNum(r.net)}</b> صافي<br><span style="font-size:12px">${r.deliveredCount}/${r.totalCount} سلم - ${r.rate}%</span></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn btn-p" onclick="V21_openRep('${r.name}')">📂 تفاصيل كاملة</button>
+        <button class="btn btn-wa" onclick="V21_sendWhatsApp('${r.name}')">💬 واتساب</button>
+        <button class="btn btn-amber" onclick="V21_sendVoice('${r.name}')">🎤 فويس صوتي</button>
+        <button class="btn btn-g" onclick="V21_copyPhone('${r.name}')">📋 نسخ الرقم</button>
+        <button class="btn ${r.ctrl.active===false?'btn-wa':'btn-red'}" onclick="V21_toggleActive('${r.name}')">${r.ctrl.active===false?'▶️ شغّله':'⏸️ وقّفه'}</button>
+        <button class="btn btn-g" onclick="V21_editRep('${r.name}')">✏️ تعديل الرقم / ملاحظة</button>
+        <button class="btn btn-g" onclick="focusRepOnMap('${r.name}')">🗺️ مكانه</button>
+      </div>
+      <!-- إرسال سريع لهذا المندوب -->
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <input id="v21_msg_${r.name}" class="filter-input" style="flex:1;margin:0" placeholder="اكتب رسالة لـ ${r.name}..." onkeypress="if(event.key==='Enter') V21_sendCustom('${r.name}')">
+        <button class="btn btn-wa" onclick="V21_sendCustom('${r.name}')">📤 ابعت</button>
+        <button class="btn btn-p" onclick="V21_sendCustomVoice('${r.name}')">🎤 ابعت فويس</button>
+      </div>
+    </div>`;
+  }).join("");
+};
+
+// 3) فتح تفاصيل مندوب - كل حاجة
+window.V21_openRep = function(name){
+  REP_SELECTED = name;
+  let d = globalRepsData[name]; if(!d) return;
+  let ctrl = REP_CONTROL[name]||{phone:"",active:true,note:""};
+  let days = Object.values(d.days||{});
+  let modal = document.getElementById('v21_repModal');
+  document.getElementById('v21_repModalTitle').textContent = `👤 ${name} - تفاصيل كاملة`;
+  document.getElementById('v21_repModalBody').innerHTML = `
+  <div style="background:#0f172a;padding:12px;border-radius:12px;margin-top:10px">
+    <b>📊 ملخص:</b><br>
+    إجمالي: ${d.totalCount} أوردر - المسلمة: ${d.deliveredCount} - النسبة: ${d.totalCount?Math.round(d.deliveredCount/d.totalCount*100):0}%<br>
+    المبيعات: ${fmtNum(d.totalAmountJ)} - شحن المندوب: ${fmtNum(d.totalRepShippingR)} - الصافي: <b style="color:#22c55e">${fmtNum(d.totalAmountJ - d.totalRepShippingR)}</b><br>
+    📞 الرقم: ${ctrl.phone||'مفيش - دوس تعديل'}<br>
+    📝 ملاحظة: ${ctrl.note||'مفيش'}<br>
+    الحالة: ${ctrl.active===false?'⏸️ موقوف':'✅ شغال'}
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn btn-wa" style="flex:1;justify-content:center" onclick="V21_sendWhatsApp('${name}')">💬 واتساب</button>
+    <button class="btn btn-amber" style="flex:1;justify-content:center" onclick="V21_sendVoice('${name}')">🎤 فويس</button>
+    <button class="btn btn-p" style="flex:1;justify-content:center" onclick="focusRepOnMap('${name}');document.getElementById('v21_repModal').style.display='none'">🗺️ مكانه</button>
+  </div>
+  <div style="margin-top:12px"><b>📅 تفاصيل الأيام:</b></div>
+  <div style="max-height:200px;overflow:auto;margin-top:6px">
+  ${days.map(day=>`<div style="display:flex;justify-content:space-between;background:#0f172a;padding:8px 10px;border-radius:10px;margin:4px 0"><span>${day.dayName} - ${day.date}</span><span>${day.deliveredCount}/${day.count} - ${fmtNum(day.deliveredSalesK - day.shippingR)}</span></div>`).join("")||'مفيش أيام'}
+  </div>
+  <div style="display:flex;gap:6px;margin-top:10px">
+    <input id="v21_modalMsg" class="filter-input" style="flex:1;margin:0" placeholder="رسالة لـ ${name}...">
+    <button class="btn btn-wa" onclick="V21_sendCustomFromModal('${name}')">📤 ابعت</button>
+  </div>`;
+  modal.style.display='flex';
+};
+window.V21_sendCustomFromModal = function(name){
+  let txt = document.getElementById('v21_modalMsg').value.trim();
+  if(!txt) return alert('اكتب الرسالة');
+  V21_doSend(name, txt, 'whatsapp');
+};
+
+// 4) تعديل مندوب - رقم + ملاحظة
+window.V21_editRep = function(name){
+  let ctrl = REP_CONTROL[name]||{phone:"",active:true,note:""};
+  let phone = prompt(`رقم واتساب ${name}؟ (مثال 01012345678)`, ctrl.phone||"");
+  if(phone===null) return;
+  let note = prompt(`ملاحظة على ${name}؟ (مثال: شغال في طنطا - سريع)`, ctrl.note||"");
+  if(note===null) note = ctrl.note||"";
+  REP_CONTROL[name] = {phone: phone.trim().replace(/[^0-9]/g,''), active: ctrl.active!==false, note: note.trim()};
+  V21_saveControl(); V21_renderReps();
+  toast(`✅ اتحفظ رقم وملاحظة ${name}`);
+};
+
+// 5) إيقاف / تشغيل مندوب
+window.V21_toggleActive = function(name){
+  let ctrl = REP_CONTROL[name]||{phone:"",active:true,note:""};
+  ctrl.active = ctrl.active===false ? true : false;
+  REP_CONTROL[name]=ctrl; V21_saveControl(); V21_renderReps();
+  toast(ctrl.active ? `✅ ${name} رجع شغال` : `⏸️ ${name} اتوقف`);
+};
+
+// 6) نسخ الرقم
+window.V21_copyPhone = function(name){
+  let phone = REP_CONTROL[name]?.phone;
+  if(!phone) return V21_editRep(name);
+  navigator.clipboard.writeText(phone).then(()=>toast(`📋 اتنسخ رقم ${name}: ${phone}`));
+};
+
+// 7) إرسال واتساب - لمندوب واحد
+window.V21_sendWhatsApp = function(name){
+  let phone = REP_CONTROL[name]?.phone;
+  if(!phone){ let p = prompt(`رقم واتساب ${name}؟`); if(!p) return; phone = p.replace(/[^0-9]/g,''); REP_CONTROL[name]={...(REP_CONTROL[name]||{}), phone}; V21_saveControl(); }
+  let msg = prompt(`رسالة لـ ${name}:`, `أهلاً ${name}، عامل إيه؟`);
+  if(msg===null) return;
+  V21_doSend(name, msg, 'whatsapp');
+};
+window.V21_sendCustom = function(name){
+  let inp = document.getElementById(`v21_msg_${name}`);
+  let txt = inp?.value.trim(); if(!txt) return alert('اكتب الرسالة');
+  V21_doSend(name, txt, 'whatsapp'); if(inp) inp.value="";
+};
+window.V21_doSend = function(name, msg, type){
+  let phone = REP_CONTROL[name]?.phone;
+  if(!phone){ alert('حط رقم المندوب الأول - دوس تعديل'); V21_editRep(name); return; }
+  let clean = phone.replace(/^0/,'');
+  let url = `https://wa.me/2${clean}?text=${encodeURIComponent(msg)}`;
+  window.open(url,'_blank');
+  // سجل آخر رسالة
+  REP_CONTROL[name].lastMsg = msg; REP_CONTROL[name].lastMsgTime = new Date().toLocaleString('ar-EG');
+  V21_saveControl();
+  toast(`✅ اتفتح واتساب ${name} - دوس إرسال`);
+};
+
+// 8) إرسال فويس صوتي - بيقرأ الرسالة بصوت وبيبعتها واتساب كمان
+window.V21_sendVoice = function(name){
+  let msg = prompt(`🎤 رسالة صوتية لـ ${name} - هتتقرأ بصوت عالي:\nاكتب الرسالة:`, `أهلاً ${name}، عامل إيه؟ عندك شغل النهاردة، شد حيلك`);
+  if(msg===null) return;
+  V21_doVoice(name, msg);
+};
+window.V21_sendCustomVoice = function(name){
+  let inp = document.getElementById(`v21_msg_${name}`);
+  let txt = inp?.value.trim(); if(!txt) return alert('اكتب الرسالة');
+  V21_doVoice(name, txt); if(inp) inp.value="";
+};
+window.V21_doVoice = function(name, msg){
+  // 1) اقرأها بصوت عالي - عشان تسمعها قبل ما تبعتها
+  speakText(`رسالة لـ ${name}: ${msg}`);
+  // 2) اسأله يبعتها واتساب ولا يسمعها بس
+  setTimeout(()=>{
+    if(confirm(`🎤 الفويس: "${msg}"\n\nعايز تبعته واتساب لـ ${name} كمان؟\nدوس OK عشان يفتح واتساب بالرسالة، أو Cancel عشان تسمعه بس.`)){
+      V21_doSend(name, `🎤 فويس من الإدارة: ${msg}`, 'whatsapp');
+    }
+  }, 800);
+};
+
+// 9) إرسال جماعي
+window.V21_quickMsg = function(txt){
+  let inp = document.getElementById('v21_broadcastText'); if(inp) inp.value = txt;
+};
+window.V21_broadcastCopy = function(){
+  let txt = document.getElementById('v21_broadcastText').value.trim(); if(!txt) return alert('اكتب الرسالة');
+  navigator.clipboard.writeText(txt).then(()=>toast('📋 اتنسخت الرسالة - ابعتها لأي حد'));
+};
+window.V21_broadcastWhatsApp = function(){
+  let txt = document.getElementById('v21_broadcastText').value.trim(); if(!txt) return alert('اكتب الرسالة الأول');
+  let names = Object.keys(globalRepsData||{});
+  if(!names.length) return alert('مفيش مناديب');
+  // افتح واتساب لأول مندوب، والباقي هيتفتحوا واحد ورا واحد
+  if(!confirm(`هتبعت لـ ${names.length} مندوب:\n"${txt}"\n\nهيفتح واتساب لكل واحد ورا بعض - دوس إرسال في كل واحد.`)) return;
+  names.forEach((name,i)=>{
+    setTimeout(()=>{ V21_doSend(name, txt, 'whatsapp'); }, i*1500);
+  });
+  toast(`📣 بيبعت لـ ${names.length} مندوب...`);
+};
+window.V21_broadcastVoice = function(){
+  let txt = document.getElementById('v21_broadcastText').value.trim(); if(!txt) return alert('اكتب الرسالة الأول');
+  speakText(`رسالة جماعية لكل المناديب: ${txt}`);
+  if(confirm(`🎤 هسمعك الفويس الجماعي:\n"${txt}"\n\nعايز أبعتها واتساب لكل المناديب كمان؟`)){
+    V21_broadcastWhatsApp();
+  }
+};
+
+// 10) غطي على الدوال القديمة عشان متكسرش
+window.renderRepApp = V21_renderReps;
+window.selectRepApp = function(name){ V21_openRep(name); };
+window.onRepSearchInput = function(){ V21_renderReps(); };
+
+console.log('V21 Rep App ULTRA loaded - تحكم كامل + واتساب + فويس');
+</script>
 </body>
 </html>
