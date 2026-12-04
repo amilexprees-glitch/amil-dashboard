@@ -1384,5 +1384,125 @@ window.updateArchiveCounts = function(){
 V19_migrateArchive();
 console.log('V19 Archive Giant loaded - 10000 items - auto-delete after M');
 </script>
+  <script>
+// ===== إصلاح المكرر V20 - الحفظ برقم الصف مش بالرقم =====
+
+// 1) غطي على تأكيد المكرر - يسجل الصف المختار بس
+window.confirmDuplicateChoice = function(){
+  let p = dupCandidates[dupSelectedIndex];
+  if(!p){ alert('اختار صف الأول'); return; }
+  closeDuplicateModal();
+  // أهم سطر: سجل الصف ده بس، برقم صفه
+  V20_registerSingleRow(p, dupPending.rep, dupPending.source, dupPending.image);
+  let inp = document.getElementById('camManual7'); if(inp){ inp.value=""; inp.focus(); }
+};
+
+// 2) دالة جديدة: تسجيل صف واحد فقط برقم صفه
+async function V20_registerSingleRow(p, rep, source, image){
+  // امنع التسجيل المكرر لنفس الصف
+  if(camScans.find(s=>s.row===p.row)){
+    toast(`⚠️ صف ${p.row} اتسجل قبل كده - اختار صف تاني`);
+    return;
+  }
+  // 1) سجل في الكاميرا / القايمة المحلية - بصف واحد بس
+  let lr = document.getElementById('camLastRead'); if(lr) lr.textContent = p.full;
+  let mi = document.getElementById('camMatchInfo');
+  if(mi) mi.innerHTML = `✅ سجلت صف <b style="color:#22c55e">${p.row}</b> بس - العميل: <b>${p.client}</b> - المندوب: <b>${rep}</b><br><span style="font-size:11px;color:#94a3b8">الصفوف التانية بنفس الرقم متلمستش</span>`;
+  let frame = document.getElementById('camFrame'); if(frame) frame.className = "cam-frame scan-ok";
+  beep(true);
+  camScans.push({phone:p.full, client:p.client, row:p.row, rep:rep, last7:p.last7, time:new Date().toLocaleTimeString('ar-EG')});
+  addToArchive({phone:p.full, client:p.client + ` (صف ${p.row})`, rep:rep, sheet:currentSheet, source:(source||"يدوي") + ` - صف ${p.row}`, image:image||camLastPhoto, last7:p.last7, row:p.row});
+  renderCamScans();
+  speakText(`تمام، سجلت صف ${p.row} بس، للعميل ${p.client}`);
+
+  // 2) ابعت للشيت برقم الصف - مش برقم التليفون
+  try{
+    await fetch(WEB_APP_URL, {
+      method:'POST',
+      body: JSON.stringify({
+        action: "assignRepByRow", // ← جديد: بالصف مش بالرقم
+        row: p.row,
+        repName: rep,
+        phone: p.full,
+        sheetName: currentSheet,
+        sheet: currentSheet
+      })
+    });
+    console.log(`✅ اتبعت للشيت: صف ${p.row} بس - المندوب ${rep}`);
+  }catch(e){
+    // بديل no-cors
+    try{ await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:p.row, repName:rep, phone:p.full, sheetName:currentSheet, sheet:currentSheet})}); }catch(e2){}
+  }
+}
+
+// 3) غطي على finishRegisterOne القديمة - عشان متسجلش الكل
+window.finishRegisterOne = function(p, rep, source, image, fromDup){
+  // لو جاية من المكرر، استخدم الدالة الجديدة
+  if(fromDup) return V20_registerSingleRow(p, rep, source, image);
+  // لو مش مكرر - عادي - صف واحد أصلاً
+  return V20_registerSingleRow(p, rep, source, image);
+};
+
+// 4) إصلاح حفظ الكاميرا - كان بيحفظ بالرقم وبيسجل الكل
+window.saveCamScansToSheet = async function(){
+  if(!camScans.length){ alert("لسه ممسحتش حاجة"); return; }
+  // شيل أي تكرار لنفس الصف - خلي كل صف مرة واحدة بس
+  let unique = [];
+  let seenRow = new Set();
+  camScans.forEach(s=>{ if(s.row && !seenRow.has(s.row)){ seenRow.add(s.row); unique.push(s); } else if(!s.row){ unique.push(s); } });
+  let rep = document.getElementById('camRepName').value.trim()||camScans[0].rep;
+  if(!confirm(`هتسجل ${unique.length} صف بالظبط في ورقة "${currentSheet}"؟\nكل صف لوحده - مش كل اللي بنفس الرقم.`)) return;
+  for(let s of unique){
+    if(s.row){
+      // حفظ بالصف
+      try{ await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:s.row, repName:s.rep||rep, phone:s.phone, sheetName:currentSheet, sheet:currentSheet})}); }catch(e){}
+    }else{
+      // لو مفيش صف - ده رقم مش موجود أصلاً - احفظه في M
+      try{ await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:s.phone, rep:s.rep||rep, sheetName:currentSheet, sheet:currentSheet, last7:s.last7})}); }catch(e){}
+    }
+    await new Promise(r=>setTimeout(r,200));
+  }
+  toast(`✅ اتسجل ${unique.length} صف بالظبط - كل صف لوحده`);
+  forceRefresh();
+};
+
+// 5) إصلاح حفظ OCR - نفس المشكلة
+window.saveOCRToSheet = async function(){
+  let rep = document.getElementById('ocrRepName').value||selectedRepApp||"";
+  let valid = ocrResults.filter(r=>r.phone);
+  if(!valid.length){ alert("لا توجد أرقام"); return; }
+  // شيل تكرار الصف
+  let unique = [];
+  let seen = new Set();
+  valid.forEach(v=>{ let key = v.sheetRow || v.phone; if(!seen.has(key)){ seen.add(key); unique.push(v); } });
+  if(!confirm(`هتسجل ${unique.length} صف بالظبط لـ "${rep}" في ورقة "${currentSheet}"؟\nكل صف لوحده.`)) return;
+  for(let v of unique){
+    if(v.sheetRow){
+      try{ await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:v.sheetRow, repName:rep, phone:v.phone, sheetName:currentSheet, sheet:currentSheet})}); }catch(e){}
+    }
+    await new Promise(r=>setTimeout(r,200));
+  }
+  toast(`✅ اتسجل ${unique.length} صف بالظبط`);
+  forceRefresh();
+};
+
+// 6) حسّن نافذة المكرر - وضح إن اللي هتختاره بس اللي هيتسجل
+setTimeout(()=>{
+  let dupTitle = document.getElementById('dupTitle');
+  // هنعدل النص أوتوماتيك كل مرة تتفتح
+  let _oldShowDup = window.showDuplicateChoice;
+  window.showDuplicateChoice = function(last7, rep, source, image){
+    if(_oldShowDup) _oldShowDup(last7, rep, source, image);
+    setTimeout(()=>{
+      let t = document.getElementById('dupTitle');
+      if(t) t.innerHTML = `لقيت آخر 7 أرقام (${last7}) موجود <b style="color:#ef4444">${dupCandidates.length} مرة</b> في ورقة ${currentSheet}.<br><b style="color:#22c55e">⚠️ اللي هتختاره بس هو اللي هيتسجل - الباقي مش هيتلمس.</b><br>اختار أنهي أوردر تقصده؟`;
+      let btn = document.querySelector('#duplicateModal button[onclick="confirmDuplicateChoice()"]');
+      if(btn) btn.textContent = `✅ سجل الصف ده بس`;
+    },100);
+  };
+},500);
+
+console.log('V20 duplicate fix loaded - حفظ بالصف مش بالرقم');
+</script>
 </body>
 </html>
