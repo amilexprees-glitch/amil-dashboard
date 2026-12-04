@@ -1789,5 +1789,192 @@ window.onRepSearchInput = function(){ V21_renderReps(); };
 
 console.log('V21 Rep App ULTRA loaded - تحكم كامل + واتساب + فويس');
 </script>
+  <script>
+// ===== إصلاح كروت المناديب + إرسال على الأبلكيشن V22 =====
+
+// 1) لو الكروت فاضية، حمّل ورقة 1/11/2026 أوتوماتيك - عشان هي اللي فيها البيانات
+async function V22_ensureRepsLoaded(){
+  let hasReps = Object.keys(globalRepsData||{}).length > 0;
+  if(hasReps) return true;
+  console.log('V22: مفيش مناديب - هحمل ورقة 1/11/2026');
+  // جرب ورقة 1/11/2026 الأول
+  let trySheets = ["1/11/2026", currentSheet, "1/12/2026", "1/10/2026"];
+  for(let s of trySheets){
+    try{
+      let res = await fetch(`${WEB_APP_URL}?action=getSummary&sheetName=${encodeURIComponent(s)}&_t=${Date.now()}`).then(r=>r.json());
+      if(res && res.status==="success" && res.reps && res.reps.length>0){
+        console.log(`V22: لقيت ${res.reps.length} مندوب في ورقة ${s}`);
+        // حمّلها في النظام
+        currentSheet = s;
+        document.querySelectorAll('.sheet-name-label').forEach(el=>el.textContent=s);
+        let ms = document.getElementById('monthSelect'); if(ms) ms.value=s;
+        let cl = document.getElementById('currentSheetLabel'); if(cl) cl.textContent=s;
+        processSummary(res, s);
+        return true;
+      }
+    }catch(e){}
+  }
+  return false;
+}
+
+// 2) غطي على V21_renderReps - بالنسخة اللي بتحمل لوحدها
+let _oldV21 = window.V21_renderReps;
+window.V21_renderReps = async function(){
+  let has = Object.keys(globalRepsData||{}).length;
+  if(!has){
+    let listEl = document.getElementById('v21_repList');
+    if(listEl) listEl.innerHTML = `<p style="text-align:center;padding:30px">⏳ جاري تحميل المناديب من ورقة 1/11/2026...<br><span style="font-size:12px;color:#94a3b8">لو فضلت فاضية، دوس على ورقة 1/11/2026 من فوق</span></p>`;
+    let ok = await V22_ensureRepsLoaded();
+    if(!ok){
+      if(listEl) listEl.innerHTML = `<div style="text-align:center;padding:30px;background:#ef444422;border:1px solid #ef4444;border-radius:12px">
+      <b>❌ مفيش مناديب في ورقة ${currentSheet}</b><br>
+      <span style="font-size:13px">البيانات كلها في ورقة <b>1/11/2026</b></span><br>
+      <button class="btn btn-amber" style="margin-top:10px" onclick="selectSheet('1/11/2026');setTimeout(()=>V21_renderReps(),1500)">📅 افتح ورقة 1/11/2026</button>
+      <button class="btn btn-p" style="margin-top:10px" onclick="forceRefresh();setTimeout(()=>V21_renderReps(),1500)">🔄 تحديث</button>
+      </div>`;
+      return;
+    }
+  }
+  // نادي الأصلية
+  if(_oldV21) return _oldV21();
+};
+
+// 3) إصلاح زرار التحديث في قسم المناديب - يجيب من 1/11/2026
+setTimeout(()=>{
+  let btns = document.querySelectorAll('#repapp button');
+  btns.forEach(b=>{
+    if(b.textContent.includes('تحديث')) b.onclick = ()=>{ forceRefresh(); setTimeout(()=>V21_renderReps(),1200); };
+  });
+},800);
+
+// 4) ===== الإرسال على الأبلكيشن - الجديد =====
+// بيكتب في ورقة "إشعارات_المناديب" في الشيت - والأبلكيشن بيقراها
+async function V22_sendToApp(repName, message, type){
+  type = type || 'whatsapp'; // whatsapp أو voice
+  if(!message || !message.trim()) return alert('اكتب الرسالة الأول');
+  // 1) ابعت للـ Apps Script - هيتسجل في ورقة إشعارات_المناديب
+  try{
+    await fetch(WEB_APP_URL, {
+      method:'POST', mode:'no-cors',
+      body: JSON.stringify({
+        action: "sendNotification",
+        repName: repName, // لو "الكل" هيبعت للكل
+        targets: repName==="الكل" ? Object.keys(globalRepsData||{}) : [repName],
+        message: message, type: type,
+        phone: REP_CONTROL[repName]?.phone || ""
+      })
+    });
+  }catch(e){}
+  // 2) احفظ نسخة محلية كمان - عشان لو الأبلكيشن مفتوح على نفس الجهاز يشوفها فوراً
+  try{
+    let notifs = JSON.parse(localStorage.getItem('amial_app_notifs')||"[]");
+    notifs.unshift({
+      id: Date.now()+"_"+Math.random(),
+      rep: repName, message: message, type: type,
+      time: new Date().toLocaleString('ar-EG'),
+      timestamp: Date.now(),
+      read: false
+    });
+    if(notifs.length>100) notifs = notifs.slice(0,100);
+    localStorage.setItem('amial_app_notifs', JSON.stringify(notifs));
+  }catch(e){}
+  toast(`✅ اتبعت على الأبلكيشن لـ ${repName} - هيشوفها أول ما يفتح التطبيق`);
+  return true;
+}
+
+// 5) إرسال لمندوب واحد على الأبلكيشن
+window.V22_sendAppOne = function(name){
+  let msg = prompt(`📱 رسالة على الأبلكيشن لـ ${name}:\nهتظهرله جوه التطبيق على طول`, `أهلاً ${name}، عندك شغل جديد`);
+  if(msg===null) return;
+  V22_sendToApp(name, msg, 'app');
+};
+// 6) إرسال فويس على الأبلكيشن
+window.V22_sendVoiceApp = function(name){
+  let msg = prompt(`🎤 فويس على الأبلكيشن لـ ${name}:`, `أهلاً ${name}، شد حيلك النهاردة`);
+  if(msg===null) return;
+  // اسمعه الأول
+  speakText(msg);
+  V22_sendToApp(name, `🎤 فويس صوتي: ${msg}`, 'voice');
+  if(confirm('سمعت الفويس؟ عايز تبعته واتساب كمان؟')) V21_doSend(name, msg, 'whatsapp');
+};
+// 7) إرسال جماعي على الأبلكيشن
+window.V22_broadcastApp = function(){
+  let txt = document.getElementById('v21_broadcastText')?.value.trim();
+  if(!txt) return alert('اكتب الرسالة الأول في خانة الإرسال الجماعي');
+  if(!confirm(`هتبعت على الأبلكيشن لكل المناديب (${Object.keys(globalRepsData||{}).length} مندوب):\n"${txt}"`)) return;
+  V22_sendToApp("الكل", txt, 'app');
+  speakText(txt);
+};
+
+// 8) ضيف زرار "ابعت على الأبلكيشن" في كل كارت + في الإرسال الجماعي
+// هنغطي على رسم الكروت عشان نضيف الزرار
+setTimeout(()=>{
+  // زرار جماعي على الأبلكيشن
+  let broadcastBox = document.querySelector('#repapp div[style*="a855f7"]');
+  // دور على بوكس الإرسال الجماعي
+  let allDivs = document.querySelectorAll('#repapp div');
+  allDivs.forEach(d=>{
+    if(d.textContent.includes('إرسال جماعي') && !document.getElementById('v22_broadcastAppBtn')){
+      let btn = document.createElement('button');
+      btn.id='v22_broadcastAppBtn';
+      btn.className='btn btn-p';
+      btn.style.cssText='background:linear-gradient(90deg,#a855f7,#38bdf8);font-weight:900';
+      btn.textContent='📱 ابعت على الأبلكيشن للكل';
+      btn.onclick=()=>V22_broadcastApp();
+      d.appendChild(btn);
+      let btn2 = document.createElement('button');
+      btn2.className='btn btn-amber';
+      btn2.textContent='🎤 فويس على الأبلكيشن للكل';
+      btn2.onclick=()=>{ let t=document.getElementById('v21_broadcastText')?.value.trim(); if(!t) return alert('اكتب الرسالة'); speakText(t); V22_sendToApp("الكل", `🎤 فويس: ${t}`, 'voice'); };
+      d.appendChild(btn2);
+    }
+  });
+},1000);
+
+// 9) غطي على دوال الإرسال القديمة - ضيف زرار الأبلكيشن جوه كل كارت
+// هنعدل V21_renderReps عشان تضيف الزرار بعد الرسم
+let _oldRender2 = window.V21_renderReps;
+window.V21_renderReps = async function(){
+  await _oldRender2();
+  // بعد الرسم، ضيف زرار الأبلكيشن في كل كارت
+  setTimeout(()=>{
+    let cards = document.querySelectorAll('#v21_repList .card');
+    cards.forEach(card=>{
+      if(card.querySelector('.v22_appBtn')) return;
+      let nameBtn = card.querySelector('button[onclick^="V21_openRep"]');
+      if(!nameBtn) return;
+      let m = nameBtn.getAttribute('onclick').match(/'([^']+)'/);
+      if(!m) return;
+      let name = m[1];
+      let btn = document.createElement('button');
+      btn.className='btn btn-p v22_appBtn';
+      btn.style.cssText='background:linear-gradient(90deg,#a855f7,#38bdf8)';
+      btn.textContent='📱 ابعت على الأبلكيشن';
+      btn.onclick=()=>V22_sendAppOne(name);
+      let btnVoice = document.createElement('button');
+      btnVoice.className='btn btn-amber v22_appBtn';
+      btnVoice.textContent='🎤 فويس على الأبلكيشن';
+      btnVoice.onclick=()=>V22_sendVoiceApp(name);
+      // حطهم بعد زرار الواتساب
+      let waBtn = card.querySelector('button[onclick^="V21_sendWhatsApp"]');
+      if(waBtn && waBtn.parentNode){
+        waBtn.parentNode.insertBefore(btn, waBtn.nextSibling);
+        waBtn.parentNode.insertBefore(btnVoice, btn.nextSibling);
+      }
+    });
+  },200);
+};
+
+// 10) شغّل تحميل المناديب أول ما تفتح القسم
+let _oldShowTab2 = window.showTab;
+window.showTab = function(tab){
+  if(_oldShowTab2) _oldShowTab2(tab);
+  if(tab==='repapp'){ setTimeout(()=>V21_renderReps(),300); }
+};
+
+// جرب تحميل المناديب دلوقتي
+setTimeout(()=>{ if(document.getElementById('repapp')?.classList.contains('active')) V21_renderReps(); },1000);
+console.log('V22 rep cards + app send loaded');
+</script>
 </body>
 </html>
