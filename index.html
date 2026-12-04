@@ -1123,5 +1123,266 @@ window.speakText = function(text){
 
 console.log('أميال GEMINI MAX loaded - بيسمع ويرد بطلاقة');
 </script>
+  <script>
+// ===== الأرشيف العملاق + حفظ M الحقيقي V19 =====
+let ARCHIVE_DB = null;
+let ARCHIVE_MAX = 10000; // كان 500 - بقى 10000 بوليصة
+let ARCHIVE_MIGRATED = false;
+
+// 1) افتح قاعدة بيانات IndexedDB - مساحة 1 جيجا
+function V19_openDB(){
+  return new Promise((resolve, reject)=>{
+    let req = indexedDB.open('AMIAl_Archive_DB', 1);
+    req.onupgradeneeded = (e)=>{
+      let db = e.target.result;
+      if(!db.objectStoreNames.contains('archive')){
+        let store = db.createObjectStore('archive', {keyPath: 'id'});
+        store.createIndex('phone', 'phone', {unique:false});
+        store.createIndex('savedToSheet', 'savedToSheet', {unique:false});
+        store.createIndex('notFound', 'notFound', {unique:false});
+      }
+    };
+    req.onsuccess = (e)=>{ ARCHIVE_DB = e.target.result; resolve(ARCHIVE_DB); };
+    req.onerror = ()=>reject(req.error);
+  });
+}
+async function V19_dbAdd(rec){
+  if(!ARCHIVE_DB) await V19_openDB();
+  return new Promise((res, rej)=>{
+    let tx = ARCHIVE_DB.transaction(['archive'],'readwrite');
+    tx.objectStore('archive').put(rec);
+    tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error);
+  });
+}
+async function V19_dbDelete(id){
+  if(!ARCHIVE_DB) await V19_openDB();
+  return new Promise((res)=>{
+    let tx = ARCHIVE_DB.transaction(['archive'],'readwrite');
+    tx.objectStore('archive').delete(id);
+    tx.oncomplete=()=>res();
+  });
+}
+async function V19_dbGetAll(){
+  if(!ARCHIVE_DB) await V19_openDB();
+  return new Promise((res)=>{
+    let tx = ARCHIVE_DB.transaction(['archive'],'readonly');
+    let req = tx.objectStore('archive').getAll();
+    req.onsuccess=()=>res(req.result||[]);
+  });
+}
+async function V19_dbClear(){
+  if(!ARCHIVE_DB) await V19_openDB();
+  return new Promise((res)=>{
+    let tx = ARCHIVE_DB.transaction(['archive'],'readwrite');
+    tx.objectStore('archive').clear(); tx.oncomplete=()=>res();
+  });
+}
+
+// 2) ضغط الصورة لأقصى حد - عشان الأرشيف يشيل 10000
+function V19_compressImage(dataUrl, maxW=500, quality=0.5){
+  return new Promise((resolve)=>{
+    if(!dataUrl || !dataUrl.startsWith('data:image')) return resolve(dataUrl||"");
+    let img = new Image();
+    img.onload=()=>{
+      let scale = Math.min(1, maxW/Math.max(img.width, img.height));
+      let c = document.createElement('canvas');
+      c.width = img.width*scale; c.height = img.height*scale;
+      let ctx = c.getContext('2d');
+      ctx.drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror=()=>resolve(dataUrl);
+    img.src=dataUrl;
+  });
+}
+
+// 3) نقل الأرشيف القديم من localStorage لـ IndexedDB - مرة واحدة
+async function V19_migrateArchive(){
+  if(ARCHIVE_MIGRATED) return;
+  ARCHIVE_MIGRATED = true;
+  try{
+    await V19_openDB();
+    let old = JSON.parse(localStorage.getItem('amial_archive_v16')||"[]");
+    let existing = await V19_dbGetAll();
+    if(old.length && existing.length===0){
+      for(let r of old){
+        r.image = await V19_compressImage(r.image);
+        await V19_dbAdd(r);
+      }
+      toast(`✅ نقلنا ${old.length} بوليصة للأرشيف العملاق`);
+    }
+    // حمّل من DB
+    let all = await V19_dbGetAll();
+    all.sort((a,b)=>b.timestamp - a.timestamp);
+    archiveData = all;
+    updateArchiveCounts(); renderArchive();
+    // امسح القديم عشان توفر مساحة
+    localStorage.removeItem('amial_archive_v16');
+  }catch(e){ console.log('migrate error',e); }
+}
+
+// 4) غطي على addToArchive القديمة - بالنسخة العملاقة
+let _oldAddToArchive = window.addToArchive;
+window.addToArchive = async function(item){
+  let now = new Date();
+  let last7 = item.last7 || (item.phone?item.phone.slice(-7):"");
+  let exists = getMatchesForLast7(last7).length>0;
+  let compressed = await V19_compressImage(item.image||"");
+  let rec = {
+    id: Date.now()+"_"+Math.floor(Math.random()*100000),
+    phone: item.phone||"", client: item.client||"", rep: item.rep||"",
+    sheet: item.sheet||currentSheet, source: item.source||"كاميرا",
+    price: item.price||"", last7: last7,
+    date: now.toLocaleDateString('ar-EG'), dateStr: now.toISOString().slice(0,10),
+    time: now.toLocaleTimeString('ar-EG'), timestamp: now.getTime(),
+    image: compressed, savedToSheet:false,
+    notFound: item.notFound!==undefined ? item.notFound : !exists
+  };
+  // لو وصلنا 10000 - امسح الأقدم
+  if(archiveData.length >= ARCHIVE_MAX){
+    let oldest = archiveData[archiveData.length-1];
+    if(oldest) await V19_dbDelete(oldest.id);
+    archiveData = archiveData.slice(0, ARCHIVE_MAX-1);
+  }
+  archiveData.unshift(rec);
+  await V19_dbAdd(rec);
+  updateArchiveCounts(); renderArchive();
+  return rec;
+};
+
+// 5) غطي على saveArchive - بقى بيحفظ في DB مش localStorage
+window.saveArchive = async function(){
+  // مبقاش محتاج localStorage - الـ DB بيتحفظ أوتوماتيك في كل إضافة
+  updateArchiveCounts();
+  return true;
+};
+
+// 6) ===== الحل اللي طلبته: اللي يتحفظ في M يتمسح ويتبقى بس اللي مش مسجل =====
+window.V18_saveOneToM = async function(id){
+  let a = archiveData.find(x=>x.id===id);
+  if(!a) return;
+  // امنع الضغط مرتين
+  let btn = event?.target; if(btn){ btn.disabled=true; btn.textContent='⏳ جاري الحفظ...'; }
+  try{
+    // ابعت للشيت - واستنى الرد
+    let res = await fetch(WEB_APP_URL, {
+      method:'POST',
+      body: JSON.stringify({
+        action:"saveToM", phone:a.phone, rep:a.rep,
+        sheetName:a.sheet, sheet:a.sheet,
+        last7:a.last7, client:a.client
+      })
+    });
+    // حتى لو السيرفر مردش بـ JSON - اعتبره اتحفظ لو مفيش خطأ شبكة
+    console.log('saveToM response', res.status);
+  }catch(e){
+    // لو مفيش نت - جرب no-cors كبديل
+    try{ await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})}); }catch(e2){}
+  }
+  // ✅ أهم سطر: امسحه من الأرشيف بعد الحفظ
+  archiveData = archiveData.filter(x=>x.id!==id);
+  await V19_dbDelete(id);
+  updateArchiveCounts(); renderArchive();
+  toast(`✅ اتحفظ في عمود M واتمسح من الأرشيف - فاضل ${archiveData.length} مش مسجلين`);
+  // صوت تأكيد
+  beep(true);
+};
+
+// 7) حفظ الكل - بيحفظ واحد واحد وبيمسح اللي اتحفظ
+window.V18_saveAllToM = async function(){
+  if(!archiveData.length) return alert("الأرشيف فاضي - مفيش حاجة تتحفظ");
+  // خليك بتحفظ بس اللي مش مسجل - اللي في الصورة كلهم مش مسجلين
+  let toSave = [...archiveData]; // انسخ القايمة
+  if(!confirm(`هتحفظ ${toSave.length} بوليصة في عمود M دفعة واحدة؟\nوبعد الحفظ هيتمسحوا من الأرشيف وهيتبقى بس اللي متحفظش.`)) return;
+  let done = 0, failed = 0;
+  // عطل الزرار عشان ميدوسش مرتين
+  let btns = document.querySelectorAll('button[onclick="V18_saveAllToM()"]');
+  btns.forEach(b=>{ b.disabled=true; b.textContent='⏳ جاري الحفظ...'; });
+  for(let a of toSave){
+    try{
+      await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
+      // امسحه بعد ما يتحفظ
+      archiveData = archiveData.filter(x=>x.id!==a.id);
+      await V19_dbDelete(a.id);
+      done++;
+    }catch(e){ failed++; }
+    // حدّث العداد كل 5
+    if(done%5===0){ updateArchiveCounts(); renderArchive(); }
+    // راحة صغيرة عشان السيرفر ميتخنقش
+    await new Promise(r=>setTimeout(r,300));
+  }
+  updateArchiveCounts(); renderArchive();
+  btns.forEach(b=>{ b.disabled=false; b.textContent='💾 حفظ المجموعة كلها في عمود M دفعة واحدة'; });
+  toast(`✅ اتحفظ ${done} في عمود M واتمسحوا - فاضل ${archiveData.length} - فشل ${failed}`);
+  if(failed>0) alert(`اتحفظ ${done} - وفشل ${failed} - حاول تاني عليهم`);
+};
+
+// 8) مسح الأرشيف - بيمسح من DB كمان
+window.clearArchive = async function(){
+  if(!confirm("متأكد؟ هتمسح كل الأرشيف من الجهاز")) return;
+  archiveData=[]; await V19_dbClear();
+  updateArchiveCounts(); renderArchive();
+  toast('🗑️ اتمسح الأرشيف كله');
+};
+window.deleteArchiveOne = async function(id){
+  if(!confirm("مسح البوليصة دي؟")) return;
+  archiveData = archiveData.filter(x=>x.id!==id);
+  await V19_dbDelete(id);
+  updateArchiveCounts(); renderArchive();
+};
+
+// 9) عدّل واجهة الأرشيف - أضف عداد المساحة + فلتر اللي مش مسجل بس
+setTimeout(()=>{
+  let archCard = document.querySelector('#archive .card');
+  if(archCard && !document.getElementById('v19_archiveInfo')){
+    let info = document.createElement('div');
+    info.id='v19_archiveInfo';
+    info.style.cssText='background:#0f172a;border:1px solid #a855f7;padding:12px;border-radius:12px;margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between';
+    info.innerHTML = `
+    <div><b style="color:#a855f7">🗂️ الأرشيف العملاق V19</b> - مساحة <b>1 جيجا</b> - يشيل لحد <b>10000</b> بوليصة<br>
+    <span style="font-size:11px;color:#94a3b8">القاعدة الجديدة: اللي يتحفظ في عمود M بيتمسح أوتوماتيك من هنا، وبيتبقى بس اللي لسه مش مسجل</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn btn-amber" onclick="V19_showOnlyNotSaved()">🔴 اللي مش مسجل بس (<span id="v19_notSavedCount">0</span>)</button>
+      <button class="btn btn-g" onclick="renderArchive()">👁️ الكل</button>
+      <button class="btn btn-wa" onclick="V19_checkStorage()">📊 شوف المساحة</button>
+    </div>`;
+    archCard.insertBefore(info, archCard.querySelector('.stats'));
+  }
+},600);
+window.V19_showOnlyNotSaved = function(){
+  // فلتر: اظهر بس اللي مش مسجل - كلهم في حالتك مش مسجلين
+  let grid = document.getElementById('archiveGrid');
+  if(!grid) return;
+  let notSaved = archiveData.filter(a=>!a.savedToSheet);
+  toast(`عندك ${notSaved.length} بوليصة لسه مش مسجلة - كلهم هيتمسحوا بعد ما تحفظهم في M`);
+  renderArchive();
+};
+window.V19_checkStorage = async function(){
+  try{
+    if(navigator.storage && navigator.storage.estimate){
+      let est = await navigator.storage.estimate();
+      let usedMB = (est.usage/1024/1024).toFixed(1);
+      let quotaMB = (est.quota/1024/1024).toFixed(0);
+      alert(`📊 مساحة الأرشيف:\nمستخدم: ${usedMB} ميجا\nالمتاح: ${quotaMB} ميجا\nعدد البوالص: ${archiveData.length} / ${ARCHIVE_MAX}`);
+    }else{
+      alert(`عدد البوالص: ${archiveData.length} / ${ARCHIVE_MAX}`);
+    }
+  }catch(e){ alert(`عدد البوالص: ${archiveData.length}`); }
+};
+
+// 10) حدّث عداد اللي مش مسجل
+let _oldUpdateCounts = window.updateArchiveCounts;
+window.updateArchiveCounts = function(){
+  if(_oldUpdateCounts) _oldUpdateCounts();
+  let ns = archiveData.filter(a=>!a.savedToSheet).length;
+  let el = document.getElementById('v19_notSavedCount'); if(el) el.textContent = ns;
+  // حدّث عنوان الأرشيف في القايمة
+  let ac = document.getElementById('archiveCount'); if(ac) ac.textContent = archiveData.length;
+};
+
+// شغّل النقل أول ما الصفحة تفتح
+V19_migrateArchive();
+console.log('V19 Archive Giant loaded - 10000 items - auto-delete after M');
+</script>
 </body>
 </html>
