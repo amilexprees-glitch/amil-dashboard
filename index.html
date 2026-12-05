@@ -213,7 +213,7 @@ th{background:#0f172a;color:#bfdbfe;position:sticky;top:0}
 <div id="imgModal" class="modal-overlay"><div class="modal-card"><h3 id="imgModalTitle">صورة البوليصة</h3><img id="imgModalImg" src="" style="width:100%;border-radius:12px"><div id="imgModalInfo" style="font-size:13px;margin-top:10px"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-wa" style="flex:1;justify-content:center" onclick="downloadCurrentImg()">⬇️ تحميل الصورة</button><button class="btn btn-amber" style="flex:1;justify-content:center" onclick="V18_saveCurrentImgToM()">💾 حفظ في عمود M</button><button class="btn btn-red" style="flex:1;justify-content:center" onclick="closeImgModal()">إغلاق</button></div></div></div>
 <div id="toast" class="toast"></div>
 <script>
-const WEB_APP_URL="https://script.google.com/macros/s/AKfycbwsqER7GyOOmN0sxzhurNqOAPIljGHfMDBPyonucDjvQkMKh5vj9CfAyAJ4pRI7gk6WZg/exec";
+const WEB_APP_URL="https://script.google.com/macros/s/AKfycbw9pzs7Bbz2A4mi4uGR8FKOsm2qCgfCwDHY1UGTRSqM64j4uZiEhwWRxuY0Lm-AbiUZkg/exec";
 const LINK_SHEET="https://docs.google.com/spreadsheets/d/1dR7NLy94ZNleaife-kdeR_Q02b7brDjL_oXtAHDSReI/edit";
 const ROBOT_DEFAULT_SVG = `<svg viewBox="0 0 200 200" style="width:100%;height:100%"><rect x="55" y="82" width="90" height="80" rx="22" fill="#3b82f6"/><rect x="42" y="22" width="116" height="58" rx="26" fill="#60a5fa" stroke="#1d4ed8" stroke-width="3"/><circle cx="78" cy="48" r="11" fill="#fff"/><circle cx="78" cy="48" r="5" fill="#0f172a"/><circle cx="122" cy="48" r="11" fill="#fff"/><circle cx="122" cy="48" r="5" fill="#0f172a"/></svg>`;
 const MONTHS=[{v:"1/4/2026",label:"📅 أبريل 2026 - 1/4/2026"},{v:"1/5/2026",label:"📅 مايو 2026 - 1/5/2026"},{v:"1/6/2026",label:"📅 يونيو 2026 - 1/6/2026"},{v:"1/7/2026",label:"📅 يوليو 2026 - 1/7/2026"},{v:"1/8/2026",label:"📅 أغسطس 2026 - 1/8/2026"},{v:"1/9/2026",label:"📅 سبتمبر 2026 - 1/9/2026"},{v:"1/10/2026",label:"📅 أكتوبر 2026 - 1/10/2026"},{v:"1/11/2026",label:"📅 نوفمبر 2026 - 1/11/2026"},{v:"1/12/2026",label:"📅 ديسمبر 2026 - 1/12/2026"},{v:"1/1/2027",label:"📅 يناير 2027 - 1/1/2027"},{v:"1/2/2027",label:"📅 فبراير 2027 - 1/2/2027"}];
@@ -2103,6 +2103,87 @@ if(window.assignRepByPhone && !window.assignRepByPhone._v26){
   window.assignRepByPhone._v26 = true;
 }
 console.log('V26 archive picker loaded - اختيار الأوردر من المكرر');
+</script>
+  <script>
+// ===== V27 - ورقة الشهر أوتوماتيك + تقفيل معلق + زرار الاعتماد =====
+// 1) أول ما يفتح، افتح على ورقة الشهر الحالي (1/12/2026)
+(function(){
+  let d=new Date();
+  let monthSheet="1/"+(d.getMonth()+1)+"/"+d.getFullYear();
+  // لو currentSheet قديم (1/11/2026) أو فاضي، بدله
+  if(window.currentSheet && window.currentSheet!==monthSheet){
+    console.log('V27: هقلب من '+window.currentSheet+' لـ '+monthSheet);
+  }
+  window.currentSheet = monthSheet;
+  // حدث الليبل والسيليكت
+  setTimeout(()=>{
+    let ms=document.getElementById('monthSelect'); if(ms) ms.value=monthSheet;
+    let cl=document.getElementById('currentSheetLabel'); if(cl) cl.textContent=monthSheet;
+    document.querySelectorAll('.sheet-name-label').forEach(el=>el.textContent=monthSheet);
+    // لو فيه دالة selectSheet، ناديها
+    if(window.selectSheet) selectSheet(monthSheet);
+    else if(window.forceRefresh) forceRefresh();
+  },500);
+})();
+
+// 2) قسم التقفيل المعلق في الداشبورد
+async function V27_loadPending(){
+  let box=document.getElementById('v27_pendingBox');
+  if(!box){
+    box=document.createElement('div');
+    box.id='v27_pendingBox';
+    box.style.cssText='margin:12px 0';
+    // حطه في أول تاب المناديب أو أول الداشبورد
+    let target=document.getElementById('repapp')||document.querySelector('main')||document.body;
+    target.prepend(box);
+  }
+  box.innerHTML=`<div style="background:#f59e0b22;border:2px solid #f59e0b;border-radius:14px;padding:14px"><b>⏳ تقفيل معلق - مستني اعتمادك</b> - جاري التحميل...</div>`;
+  try{
+    let res=await fetch(`${WEB_APP_URL}?action=getPendingCloses&_t=${Date.now()}`).then(r=>r.json());
+    let list=res.pending||[];
+    if(list.length===0){
+      box.innerHTML=`<div style="background:#22c55e22;border:1px solid #22c55e;border-radius:14px;padding:12px;text-align:center">✅ مفيش تقفيل معلق - كل المناديب معتمدين</div>`;
+      return;
+    }
+    box.innerHTML=`<div style="background:#f59e0b22;border:2px solid #f59e0b;border-radius:14px;padding:14px">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+      <b>⏳ تقفيل معلق (${list.length}) - مش هيسمع في الشيت إلا لما تدوس اعتماد</b>
+      <button class="btn btn-wa" onclick="V27_approveAll()">✅ اعتماد الكل مرة واحدة</button>
+      <button class="btn btn-g" onclick="V27_loadPending()">🔄 تحديث</button>
+    </div>
+    ${list.map(p=>`
+      <div style="background:#0f172a;padding:12px;border-radius:12px;margin:8px 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div><b>${p.rep}</b> - 👤 ${p.client||'بدون اسم'}<br><span style="font-size:13px">📞 ${p.phone} - 💰 ${p.price} - 🚚 شحن ${p.ship} - ${p.status}<br>📅 ${p.date} - ${p.note||''}</span></div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-wa" onclick="V27_approveOne('${p.id}')">✅ اعتماد - سجّل في الشيت</button>
+          <button class="btn btn-red" onclick="V27_rejectOne('${p.id}')">❌ رفض</button>
+        </div>
+      </div>`).join("")}
+    </div>`;
+  }catch(e){ box.innerHTML=`<div style="padding:12px">❌ مش قادر أجيب المعلق - ${e}</div>`; }
+}
+window.V27_approveOne=async function(id){
+  if(!confirm('تعتمد التقفيل ده ويسمع في الشيت؟')) return;
+  await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"approveClose", ids:[id]})});
+  toast('✅ اتعتمد واتسجل في الشيت'); V27_loadPending(); setTimeout(()=>forceRefresh(),800);
+};
+window.V27_approveAll=async function(){
+  let res=await fetch(`${WEB_APP_URL}?action=getPendingCloses&_t=${Date.now()}`).then(r=>r.json());
+  let ids=(res.pending||[]).map(p=>p.id);
+  if(!ids.length) return alert('مفيش معلق');
+  if(!confirm(`هتعتمد ${ids.length} تقفيل ويسمعوا في الشيت؟`)) return;
+  await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"approveClose", ids:ids})});
+  toast(`✅ اتعتمد ${ids.length} تقفيل`); V27_loadPending(); setTimeout(()=>forceRefresh(),800);
+};
+window.V27_rejectOne=async function(id){
+  if(!confirm('ترفض التقفيل ده ويرجع للمندوب؟')) return;
+  await fetch(WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"rejectClose", id:id})});
+  toast('❌ اترفض'); V27_loadPending();
+};
+// شغّل المعلق أول ما تفتح الداشبورد وكل 30 ثانية
+setTimeout(V27_loadPending,1500);
+setInterval(()=>{ if(!document.hidden) V27_loadPending(); },30000);
+console.log('V27 pending + month sheet loaded');
 </script>
 </body>
 </html>
