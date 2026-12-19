@@ -2185,5 +2185,917 @@ setTimeout(V27_loadPending,1500);
 setInterval(()=>{ if(!document.hidden) V27_loadPending(); },30000);
 console.log('V27 pending + month sheet loaded');
 </script>
+<script>
+// V28+V29+V30 FINAL - ENGLISH COMMENTS ONLY
+(function(){
+  var DEFAULT_USERS=[{email:"mohamed.mustafa433@gmail.com",pass:"1234",role:"admin"}];
+  function getUsers(){ try{ var s=localStorage.getItem('amiaAllowedUsers'); if(s) return JSON.parse(s); }catch(e){} localStorage.setItem('amiaAllowedUsers',JSON.stringify(DEFAULT_USERS)); return DEFAULT_USERS; }
+  function saveUsers(l){ localStorage.setItem('amiaAllowedUsers',JSON.stringify(l)); }
+  window.currentSheet="1/12/2026";
+  setTimeout(function(){
+    var ms=document.getElementById('monthSelect'); if(ms) ms.value="1/12/2026";
+    var cl=document.getElementById('currentSheetLabel'); if(cl) cl.textContent="1/12/2026";
+    document.querySelectorAll('.sheet-name-label').forEach(function(el){el.textContent="1/12/2026";});
+  },600);
+  if(!document.getElementById('loginGate')){
+    var g=document.createElement('div'); g.id='loginGate';
+    g.innerHTML='<div style="position:fixed;inset:0;background:#0f172a;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;padding:24px;border-radius:16px;width:340px;text-align:center"><h3>AMIAI EXPRESS</h3><p>دخول بالجيميل المعتمد فقط</p><input id="loginEmail" placeholder="الجيميل" style="width:100%;padding:11px;margin:6px 0;border:1px solid #ddd;border-radius:10px"><input id="loginPass" type="password" placeholder="الباسورد" style="width:100%;padding:11px;margin:6px 0;border:1px solid #ddd;border-radius:10px"><button onclick="NEXT_doLogin()" style="width:100%;padding:12px;background:#f59e0b;border:0;border-radius:10px;font-weight:bold;cursor:pointer">دخول</button><p id="loginMsg" style="color:#ef4444"></p></div></div>';
+    document.body.appendChild(g);
+  }
+  window.NEXT_doLogin=function(){
+    var e=document.getElementById('loginEmail').value.trim().toLowerCase();
+    var p=document.getElementById('loginPass').value.trim();
+    var u=getUsers().find(function(x){return x.email.toLowerCase()===e && x.pass===p;});
+    if(!u){ document.getElementById('loginMsg').textContent="الجيميل او الباسورد غلط"; return; }
+    localStorage.setItem('amiaUser',e); localStorage.setItem('amiaRole',u.role); window.CURRENT_USER_EMAIL=e;
+    document.getElementById('loginGate').style.display='none';
+    if(u.role!=='admin'){ var pr=document.getElementById('profits'); if(pr) pr.style.display='none'; document.querySelectorAll('[data-tab="profits"]').forEach(function(b){b.style.display='none';}); }
+    NEXT_showUserManager(); buildLauncher();
+  };
+  window.NEXT_showUserManager=function(){
+    if(localStorage.getItem('amiaRole')!=='admin') return;
+    if(document.getElementById('shareUsersBtn')) return;
+    var btn=document.createElement('button'); btn.id='shareUsersBtn'; btn.textContent='مشاركة - ادارة الجيميلات';
+    btn.style.cssText='position:fixed;top:12px;left:12px;z-index:9999;background:#22c55e;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:bold;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.3)';
+    btn.onclick=function(){ var box=document.getElementById('userManagerBox'); if(!box) return; box.style.display=(box.style.display==='none'?'block':'none'); };
+    document.body.appendChild(btn);
+    var box=document.createElement('div'); box.id='userManagerBox';
+    box.style.cssText='position:fixed;top:60px;left:12px;z-index:9998;background:#fff;border-radius:14px;padding:14px;width:320px;box-shadow:0 10px 30px rgba(0,0,0,.25);direction:rtl;text-align:right;color:#000;display:none';
+    box.innerHTML='<b>ادارة الجيميلات - للادمن فقط</b><input id="newUserEmail" placeholder="الجيميل الجديد" style="width:100%;padding:9px;margin-top:10px;border:1px solid #ddd;border-radius:9px"><input id="newUserPass" placeholder="الباسورد" style="width:100%;padding:9px;margin-top:6px;border:1px solid #ddd;border-radius:9px"><select id="newUserRole" style="width:100%;padding:9px;margin-top:6px;border:1px solid #ddd;border-radius:9px"><option value="rep">مندوب</option><option value="admin">ادمن</option></select><button onclick="NEXT_addUser()" style="width:100%;padding:10px;margin-top:8px;background:#22c55e;color:#fff;border:0;border-radius:10px;font-weight:bold;cursor:pointer">+ اضافة الجيميل</button><div id="usersList" style="margin-top:10px"></div><button onclick="document.getElementById(\'userManagerBox\').style.display=\'none\'" style="width:100%;padding:8px;margin-top:6px;background:#eee;border:0;border-radius:10px;cursor:pointer">اقفال</button>';
+    document.body.appendChild(box); NEXT_renderUsers();
+  };
+  window.NEXT_addUser=function(){
+    var email=document.getElementById('newUserEmail').value.trim().toLowerCase();
+    var pass=document.getElementById('newUserPass').value.trim();
+    var role=document.getElementById('newUserRole').value;
+    if(!email||!email.includes('@')) return alert('اكتب جيميل صح');
+    if(!pass) return alert('اكتب الباسورد');
+    var users=getUsers(); if(users.find(function(x){return x.email.toLowerCase()===email;})) return alert('موجود قبل كده');
+    users.push({email:email,pass:pass,role:role}); saveUsers(users);
+    document.getElementById('newUserEmail').value=''; document.getElementById('newUserPass').value='';
+    NEXT_renderUsers();
+  };
+  window.NEXT_deleteUser=function(email){
+    if(email==='mohamed.mustafa433@gmail.com') return alert('مينفعش تمسح الادمن الرئيسي');
+    if(!confirm('تمسح '+email+' ؟')) return;
+    saveUsers(getUsers().filter(function(x){return x.email!==email;})); NEXT_renderUsers();
+  };
+  window.NEXT_renderUsers=function(){
+    var el=document.getElementById('usersList'); if(!el) return;
+    el.innerHTML=getUsers().map(function(u){ return '<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee;font-size:13px"><span>'+u.email+'<br><small>'+(u.role==='admin'?'ادمن':'مندوب')+' - '+u.pass+'</small></span><button onclick="NEXT_deleteUser(\''+u.email+'\')" style="background:#ef4444;color:#fff;border:0;border-radius:7px;padding:5px 9px">مسح</button></div>'; }).join('');
+  };
+  function buildLauncher(){
+    var home=document.getElementById('home'); if(!home||document.getElementById('launcherGrid')) return;
+    home.querySelectorAll('.stats,.stat,.card').forEach(function(card){
+      var t=card.textContent||"";
+      if(t.includes("صافي الربح")||t.includes("المبيعات")||t.includes("شحن المندوب")||t.includes("تفصيل الارباح")||t.includes("التسليم في ورقة")||t.includes("ربح اليوم")||t.includes("ربح الاسبوع")||t.includes("ربح الشهر")){
+        card.style.display='none';
+        var profits=document.getElementById('profits');
+        if(profits && !profits.querySelector('.moved-card')){ var copy=card.cloneNode(true); copy.style.display='block'; copy.classList.add('moved-card'); profits.appendChild(copy); }
+      }
+    });
+    var wrap=document.createElement('div'); wrap.id='launcherGrid';
+    wrap.innerHTML='<div style="text-align:center;padding:18px 10px 6px"><div style="font-size:42px">🚚</div><h2 style="margin:6px 0">AMIAI EXPRESS</h2><p style="color:#94a3b8;margin:0">واجهة النظام - اختار القسم اللي عايز تفتحه</p></div><div id="launcherBtns" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:16px"></div>';
+    home.insertBefore(wrap, home.firstChild);
+    var items=[{tab:'repapp',icon:'📱',title:'تطبيق المناديب',desc:'تسجيل وشحن'},{tab:'live',icon:'🟢',title:'المناديب لايف',desc:'مين اونلاين'},{tab:'profits',icon:'💰',title:'الارباح',desc:'للادمن فقط'},{tab:'reps',icon:'📊',title:'تحليل المناديب',desc:'تقارير'},{tab:'invoices',icon:'🧾',title:'ادخال الشحنات',desc:'فواتير'},{tab:'ocr',icon:'📷',title:'قراءة البوالص',desc:'OCR كاميرا'},{tab:'archive',icon:'🗂️',title:'الارشيف',desc:'البوالص القديمة'},{tab:'links',icon:'🔗',title:'لينكات سريعة',desc:'روابط'},{tab:'sheet',icon:'📄',title:'ورقة الشيت',desc:'1/12/2026'}];
+    var box=document.getElementById('launcherBtns');
+    items.forEach(function(it){
+      if(it.tab==='profits' && localStorage.getItem('amiaRole')!=='admin') return;
+      var b=document.createElement('button'); b.style.cssText='background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px 10px;cursor:pointer;color:#fff;text-align:center';
+      b.innerHTML='<div style="font-size:34px">'+it.icon+'</div><div style="font-weight:bold;margin-top:8px">'+it.title+'</div><div style="font-size:12px;color:#94a3b8">'+it.desc+'</div>';
+      b.onclick=function(){ if(window.showTab) showTab(it.tab); };
+      box.appendChild(b);
+    });
+  }
+  var _oldFetch=window.fetch;
+  window.fetch=function(url,opts){
+    try{ if(opts&&opts.body&&typeof opts.body==='string'&&opts.body.includes('action')&&window.CURRENT_USER_EMAIL){ var j=JSON.parse(opts.body); j.userEmail=window.CURRENT_USER_EMAIL; j.editedBy=window.CURRENT_USER_EMAIL; opts.body=JSON.stringify(j); } }catch(e){}
+    return _oldFetch(url,opts);
+  };
+  if(localStorage.getItem('amiaUser')){ var gg=document.getElementById('loginGate'); if(gg) gg.style.display='none'; window.CURRENT_USER_EMAIL=localStorage.getItem('amiaUser'); }
+  setTimeout(function(){ if(localStorage.getItem('amiaRole')==='admin') NEXT_showUserManager(); buildLauncher(); },1200);
+})();
+</script>
+<script>
+// V31 - PERFECT HOME + SETTINGS - ENGLISH COMMENTS ONLY
+(function(){
+  function getSettings(){ try{ var s=localStorage.getItem('amiaSettings'); if(s) return JSON.parse(s); }catch(e){} return {theme:'dark',accent:'#f59e0b',iconSize:'large',sound:true,voice:true}; }
+  function saveSettings(s){ localStorage.setItem('amiaSettings',JSON.stringify(s)); applySettings(); }
+  function applySettings(){
+    var st=getSettings(); var r=document.documentElement;
+    r.style.setProperty('--amia-accent',st.accent);
+    document.body.classList.remove('theme-light','theme-blue','theme-green');
+    if(st.theme==='light') document.body.classList.add('theme-light');
+    if(st.theme==='blue') document.body.classList.add('theme-blue');
+    if(st.theme==='green') document.body.classList.add('theme-green');
+    if(window.voiceEnabled!==undefined) window.voiceEnabled=st.voice;
+  }
+  function buildPerfectHome(){
+    var home=document.getElementById('home'); if(!home) return;
+    // 1) remove all old stats, cards, accounts from home
+    var old=document.getElementById('perfectHome'); if(old) old.remove();
+    home.querySelectorAll('.stats,.stat,.card').forEach(function(c){ c.style.display='none'; });
+    var launcher=document.getElementById('launcherGrid'); if(launcher) launcher.remove();
+    // 2) build perfect launcher
+    var st=getSettings();
+    var size = st.iconSize==='small' ? 'minmax(120px,1fr)' : st.iconSize==='large' ? 'minmax(180px,1fr)' : 'minmax(150px,1fr)';
+    var fs = st.iconSize==='small' ? '28px' : st.iconSize==='large' ? '48px' : '38px';
+    var wrap=document.createElement('div'); wrap.id='perfectHome';
+    wrap.innerHTML='<div style="text-align:center;padding:26px 10px 10px"><div style="font-size:64px;line-height:1">🚚</div><h1 style="margin:8px 0 4px;font-size:32px">AMIAI EXPRESS</h1><p style="color:#94a3b8;margin:0">واجهة النظام - اختار القسم اللي عايز تفتحه</p><div id="homeUserLine" style="margin-top:10px;font-size:13px;color:#22c55e"></div></div><div id="perfectGrid" style="display:grid;grid-template-columns:repeat(auto-fill,'+size+');gap:16px;padding:18px"></div>';
+    home.insertBefore(wrap, home.firstChild);
+    var uLine=document.getElementById('homeUserLine');
+    if(uLine && localStorage.getItem('amiaUser')) uLine.textContent='مرحبا - '+localStorage.getItem('amiaUser')+' - '+ (localStorage.getItem('amiaRole')==='admin' ? 'ادمن' : 'مندوب');
+    var items=[
+      {tab:'repapp',icon:'📱',title:'تطبيق المناديب',desc:'تسجيل وشحن'},
+      {tab:'live',icon:'🟢',title:'المناديب لايف',desc:'مين اونلاين'},
+      {tab:'profits',icon:'💰',title:'الارباح',desc:'للادمن فقط',admin:true},
+      {tab:'reps',icon:'📊',title:'تحليل المناديب',desc:'تقارير'},
+      {tab:'invoices',icon:'🧾',title:'ادخال الشحنات',desc:'فواتير'},
+      {tab:'ocr',icon:'📷',title:'قراءة البوالص',desc:'كاميرا OCR'},
+      {tab:'scan',icon:'🔍',title:'المسح',desc:'مسح سريع'},
+      {tab:'archive',icon:'🗂️',title:'الارشيف',desc:'البوالص'},
+      {tab:'links',icon:'🔗',title:'لينكات سريعة',desc:'روابط'},
+      {tab:'sheet',icon:'📄',title:'ورقة الشيت',desc:'1/12/2026'},
+    ];
+    var grid=document.getElementById('perfectGrid');
+    items.forEach(function(it){
+      if(it.admin && localStorage.getItem('amiaRole')!=='admin') return;
+      var b=document.createElement('button');
+      b.style.cssText='background:linear-gradient(160deg,#1e293b,#0f172a);border:1px solid #334155;border-radius:20px;padding:22px 10px;cursor:pointer;color:#fff;text-align:center;transition:transform .15s';
+      b.onmouseover=function(){ b.style.transform='scale(1.04)'; }; b.onmouseout=function(){ b.style.transform='scale(1)'; };
+      b.innerHTML='<div style="font-size:'+fs+'">'+it.icon+'</div><div style="font-weight:bold;margin-top:10px;font-size:16px">'+it.title+'</div><div style="font-size:12px;color:#94a3b8;margin-top:4px">'+it.desc+'</div>';
+      b.onclick=function(){ if(window.showTab) showTab(it.tab); };
+      grid.appendChild(b);
+    });
+    // settings button card
+    var sb=document.createElement('button');
+    sb.style.cssText='background:linear-gradient(160deg,#f59e0b,#ea580c);border:0;border-radius:20px;padding:22px 10px;cursor:pointer;color:#fff;text-align:center';
+    sb.innerHTML='<div style="font-size:'+fs+'">⚙️</div><div style="font-weight:bold;margin-top:10px;font-size:16px">الاعدادات</div><div style="font-size:12px;margin-top:4px">الوان - اصوات - ايقونات</div>';
+    sb.onclick=function(){ openSettings(); };
+    grid.appendChild(sb);
+  }
+  window.openSettings=function(){
+    if(document.getElementById('settingsModal')){ document.getElementById('settingsModal').style.display='flex'; return; }
+    var st=getSettings();
+    var m=document.createElement('div'); m.id='settingsModal';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px';
+    m.innerHTML='<div style="background:#1e293b;color:#fff;padding:20px;border-radius:18px;width:380px;max-width:95%;direction:rtl;text-align:right"><h3 style="margin:0">⚙️ اعدادات النظام</h3>'+
+    '<p style="font-size:13px;color:#94a3b8">الالوان</p><div style="display:flex;gap:8px">'+
+    '<button onclick="NEXT_setTheme(\'dark\')" style="flex:1;padding:10px;background:#0f172a;color:#fff;border:1px solid #444;border-radius:10px;cursor:pointer">🌙 غامق</button>'+
+    '<button onclick="NEXT_setTheme(\'light\')" style="flex:1;padding:10px;background:#fff;color:#000;border:1px solid #ddd;border-radius:10px;cursor:pointer">☀️ فاتح</button>'+
+    '<button onclick="NEXT_setTheme(\'blue\')" style="flex:1;padding:10px;background:#1e40af;color:#fff;border:0;border-radius:10px;cursor:pointer">💙 ازرق</button></div>'+
+    '<p style="font-size:13px;color:#94a3b8;margin-top:14px">لون الازرار</p><div style="display:flex;gap:8px">'+
+    '<button onclick="NEXT_setAccent(\'#f59e0b\')" style="flex:1;height:36px;background:#f59e0b;border:0;border-radius:10px;cursor:pointer"></button>'+
+    '<button onclick="NEXT_setAccent(\'#22c55e\')" style="flex:1;height:36px;background:#22c55e;border:0;border-radius:10px;cursor:pointer"></button>'+
+    '<button onclick="NEXT_setAccent(\'#3b82f6\')" style="flex:1;height:36px;background:#3b82f6;border:0;border-radius:10px;cursor:pointer"></button>'+
+    '<button onclick="NEXT_setAccent(\'#ef4444\')" style="flex:1;height:36px;background:#ef4444;border:0;border-radius:10px;cursor:pointer"></button></div>'+
+    '<p style="font-size:13px;color:#94a3b8;margin-top:14px">حجم الايقونات</p><div style="display:flex;gap:8px">'+
+    '<button onclick="NEXT_setIconSize(\'small\')" style="flex:1;padding:9px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">صغيرة</button>'+
+    '<button onclick="NEXT_setIconSize(\'medium\')" style="flex:1;padding:9px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">متوسطة</button>'+
+    '<button onclick="NEXT_setIconSize(\'large\')" style="flex:1;padding:9px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">كبيرة</button></div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px"><button onclick="NEXT_toggleSound()" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🔔 الصوت: '+(st.sound?'شغال':'مقفول')+'</button><button onclick="NEXT_toggleVoice()" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🎤 النطق: '+(st.voice?'شغال':'مقفول')+'</button></div>'+
+    '<button onclick="document.getElementById(\'settingsModal\').style.display=\'none\'" style="width:100%;padding:11px;margin-top:16px;background:#f59e0b;border:0;border-radius:12px;font-weight:bold;cursor:pointer">حفظ واقفال</button></div>';
+    m.onclick=function(e){ if(e.target===m) m.style.display='none'; };
+    document.body.appendChild(m);
+  };
+  window.NEXT_setTheme=function(t){ var s=getSettings(); s.theme=t; saveSettings(s); };
+  window.NEXT_setAccent=function(c){ var s=getSettings(); s.accent=c; saveSettings(s); };
+  window.NEXT_setIconSize=function(sz){ var s=getSettings(); s.iconSize=sz; saveSettings(s); buildPerfectHome(); };
+  window.NEXT_toggleSound=function(){ var s=getSettings(); s.sound=!s.sound; saveSettings(s); openSettings(); var mm=document.getElementById('settingsModal'); if(mm) mm.remove(); openSettings(); };
+  window.NEXT_toggleVoice=function(){ var s=getSettings(); s.voice=!s.voice; saveSettings(s); var mm=document.getElementById('settingsModal'); if(mm) mm.remove(); openSettings(); };
+  // settings button in sidebar too
+  setTimeout(function(){
+    if(!document.getElementById('settingsSideBtn')){
+      var nav=document.querySelector('.nav'); if(nav){ var b=document.createElement('button'); b.id='settingsSideBtn'; b.textContent='⚙️ الاعدادات'; b.style.cssText='width:100%;text-align:right'; b.onclick=function(){ openSettings(); }; nav.appendChild(b); }
+    }
+    applySettings(); buildPerfectHome();
+  },1200);
+  var oldShow=window.showTab;
+  if(oldShow && !oldShow._v31){ window.showTab=function(t){ var r=oldShow(t); if(t==='home') setTimeout(buildPerfectHome,300); return r; }; window.showTab._v31=true; }
+  var stl=document.createElement('style'); stl.innerHTML='.theme-light{ background:#f1f5f9 !important; color:#000 !important } .theme-light .card, .theme-light .content{ background:#fff !important; color:#000 !important } .theme-blue{ background:#0c1a3a !important } .theme-green{ background:#052e1b !important }';
+  document.head.appendChild(stl);
+})();
+</script>
+<script>
+// FORCE HOME - FIX CACHE / LATE LOAD
+setTimeout(function(){
+  if(window.openSettings) openSettings();
+  var m=document.getElementById('settingsModal'); if(m) m.style.display='none';
+  var home=document.getElementById('home'); if(home){ home.style.display='block'; }
+  location.reload(true);
+},100);
+</script>
+<script>
+// V32 - FORCE PERFECT HOME - ENGLISH COMMENTS ONLY
+(function(){
+  var style=document.createElement('style');
+  style.innerHTML='#home .stats,#home .stat,#home .card:not(#perfectHome):not(#perfectHome *){display:none !important} #perfectHome{display:block !important} #perfectHome .card{display:block !important}';
+  document.head.appendChild(style);
+  function forceHome(){
+    var home=document.getElementById('home'); if(!home) return;
+    // hide old cards every time
+    home.querySelectorAll('.stats,.stat').forEach(function(c){ if(!c.closest('#perfectHome')) c.style.display='none'; });
+    home.querySelectorAll('.card').forEach(function(c){ if(!c.closest('#perfectHome') && !c.id.includes('perfect')) c.style.display='none'; });
+    var ph=document.getElementById('perfectHome'); if(ph){ ph.style.display='block'; home.insertBefore(ph, home.firstChild); }
+  }
+  // run every 1 sec to beat old render
+  setInterval(forceHome, 1000);
+  setTimeout(forceHome, 500);
+  // fix settings button click - open modal even if old code blocks
+  setTimeout(function(){
+    var sb=document.getElementById('settingsSideBtn'); if(sb){ sb.onclick=function(){ if(window.openSettings) openSettings(); }; }
+  },1500);
+  console.log('V32 force home loaded');
+})();
+</script>
+<script>
+// V33 - OVERLAY LAUNCHER - ALWAYS ON TOP
+(function(){
+  function buildOverlay(){
+    if(document.getElementById('overlayHome')) return;
+    var o=document.createElement('div'); o.id='overlayHome';
+    o.style.cssText='position:fixed;inset:0;background:#0f172a;z-index:99990;overflow:auto;direction:rtl;text-align:center;padding:20px';
+    o.innerHTML='<div style="font-size:60px">🚚</div><h1 style="color:#fff;margin:8px 0">AMIAI EXPRESS</h1><p style="color:#94a3b8">واجهة النظام الجديدة - اختار القسم</p><div id="overlayGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;max-width:900px;margin:20px auto"></div><button onclick="document.getElementById(\'overlayHome\').style.display=\'none\'" style="padding:10px 22px;background:#334155;color:#fff;border:0;border-radius:999px;cursor:pointer">عرض الواجهة القديمة</button> <button onclick="if(window.openSettings) openSettings()" style="padding:10px 22px;background:#f59e0b;border:0;border-radius:999px;font-weight:bold;cursor:pointer">⚙️ الاعدادات</button>';
+    document.body.appendChild(o);
+    var items=[
+      {tab:'repapp',icon:'📱',title:'تطبيق المناديب'},
+      {tab:'live',icon:'🟢',title:'المناديب لايف'},
+      {tab:'profits',icon:'💰',title:'الارباح'},
+      {tab:'reps',icon:'📊',title:'تحليل المناديب'},
+      {tab:'invoices',icon:'🧾',title:'ادخال الشحنات'},
+      {tab:'ocr',icon:'📷',title:'قراءة البوالص'},
+      {tab:'archive',icon:'🗂️',title:'الارشيف'},
+      {tab:'links',icon:'🔗',title:'لينكات سريعة'},
+    ];
+    var g=document.getElementById('overlayGrid');
+    items.forEach(function(it){
+      var b=document.createElement('button');
+      b.style.cssText='background:#1e293b;border:1px solid #334155;border-radius:20px;padding:22px 10px;color:#fff;cursor:pointer';
+      b.innerHTML='<div style="font-size:44px">'+it.icon+'</div><div style="font-weight:bold;margin-top:10px">'+it.title+'</div>';
+      b.onclick=function(){ document.getElementById('overlayHome').style.display='none'; if(window.showTab) showTab(it.tab); };
+      g.appendChild(b);
+    });
+    var sb=document.createElement('button');
+    sb.style.cssText='background:#f59e0b;border:0;border-radius:20px;padding:22px 10px;color:#fff;cursor:pointer;font-weight:bold';
+    sb.innerHTML='<div style="font-size:44px">⚙️</div><div style="margin-top:10px">الاعدادات</div>';
+    sb.onclick=function(){ if(window.openSettings) openSettings(); };
+    g.appendChild(sb);
+  }
+  setTimeout(buildOverlay, 800);
+  // show overlay when clicking home
+  setTimeout(function(){
+    document.querySelectorAll('button').forEach(function(b){
+      if(b.textContent.includes('الرئيسية')){ b.onclick=function(){ var o=document.getElementById('overlayHome'); if(o) o.style.display='block'; if(window.showTab) showTab('home'); }; }
+    });
+  },1500);
+  console.log('V33 overlay loaded');
+})();
+</script>
+<script>
+// V34 - LUXURY HOME + FULL SETTINGS - ENGLISH COMMENTS ONLY
+(function(){
+  var old=document.getElementById('overlayHome'); if(old) old.remove();
+  function getS(){ try{ var s=localStorage.getItem('amiaSettingsV34'); if(s) return JSON.parse(s); }catch(e){} return {accent:'#f59e0b',bg:'dark',anim:true,sound:true,voice:true,notif:true,refresh:true,card:'glass'}; }
+  function saveS(s){ localStorage.setItem('amiaSettingsV34',JSON.stringify(s)); }
+  function buildLuxury(){
+    var st=getS();
+    var o=document.createElement('div'); o.id='overlayHome';
+    o.style.cssText='position:fixed;inset:0;z-index:99990;overflow:auto;direction:rtl;text-align:center;padding:18px;background:radial-gradient(1000px 500px at 50% -100px, #f59e0b33, transparent), linear-gradient(180deg,#0f172a,#020617);font-family:system-ui';
+    o.innerHTML='<div style="max-width:1000px;margin:0 auto">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><div style="text-align:right"><div style="font-size:13px;color:#94a3b8" id="luxDate"></div><div style="font-size:22px;font-weight:900" id="luxHello">اهلا بيك 👋</div><div style="font-size:13px;color:#22c55e" id="luxUser"></div></div><div style="background:#f59e0b;color:#000;padding:8px 16px;border-radius:999px;font-weight:900;font-size:13px" id="luxClock">--:--</div></div>'
+    +'<div style="margin:18px 0;background:linear-gradient(135deg,#f59e0b,#ef4444,#8b5cf6);padding:22px;border-radius:24px;color:#fff;box-shadow:0 20px 50px rgba(245,158,11,.35)"><div style="font-size:56px">🚚</div><h1 style="margin:4px 0;font-size:34px;letter-spacing:1px">AMIAI EXPRESS</h1><p style="margin:0;opacity:.9">نظام الشحن الذكي - كل حاجة في مكان واحد</p></div>'
+    +'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px">'
+    +'<div style="background:rgba(255,255,255,.08);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:14px;color:#fff"><div style="font-size:28px">📦</div><div id="statShip" style="font-size:22px;font-weight:900">--</div><div style="font-size:12px;color:#94a3b8">شحنات اليوم</div></div>'
+    +'<div style="background:rgba(255,255,255,.08);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:14px;color:#fff"><div style="font-size:28px">🟢</div><div id="statLive" style="font-size:22px;font-weight:900">--</div><div style="font-size:12px;color:#94a3b8">مناديب اونلاين</div></div>'
+    +'<div style="background:rgba(255,255,255,.08);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:14px;color:#fff"><div style="font-size:28px">💰</div><div id="statProfit" style="font-size:22px;font-weight:900">--</div><div style="font-size:12px;color:#94a3b8">اجمالي اليوم</div></div></div>'
+    +'<div style="text-align:right;color:#fff;font-weight:900;margin:6px 4px">📂 اقسام النظام</div><div id="luxGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px"></div>'
+    +'<div style="margin-top:16px;display:flex;gap:10px;justify-content:center"><button onclick="openLuxSettings()" style="padding:12px 24px;background:#f59e0b;border:0;border-radius:999px;font-weight:900;cursor:pointer">⚙️ الاعدادات الكاملة</button><button onclick="document.getElementById(\'overlayHome\').style.display=\'none\'" style="padding:12px 24px;background:#334155;color:#fff;border:0;border-radius:999px;cursor:pointer">عرض الواجهة القديمة</button></div></div>';
+    document.body.appendChild(o);
+    var u=localStorage.getItem('amiaUser')||'';
+    var ue=document.getElementById('luxUser'); if(ue) ue.textContent=u ? 'مرحبا - '+u : 'مرحبا بيك في AMIAI';
+    function tick(){ var d=new Date(); var c=document.getElementById('luxClock'); if(c) c.textContent=d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); var dt=document.getElementById('luxDate'); if(dt) dt.textContent=d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
+    tick(); setInterval(tick,10000);
+    // try fill stats from page
+    setTimeout(function(){
+      var txt=document.body.innerText||'';
+      var m1=document.getElementById('statShip'); if(m1){ var els=document.querySelectorAll('.stat,.card'); if(els.length) m1.textContent=els.length+' قسم'; else m1.textContent='--'; }
+      var m2=document.getElementById('statLive'); if(m2) m2.textContent='متاح';
+      var m3=document.getElementById('statProfit'); if(m3) m3.textContent=localStorage.getItem('amiaRole')==='admin' ? 'للادمن' : '---';
+    },800);
+    var items=[
+      {tab:'home',icon:'🏠',title:'الرئيسية',desc:'الواجهة دي',home:true},
+      {tab:'repapp',icon:'📱',title:'تطبيق المناديب',desc:'تسجيل وشحن'},
+      {tab:'live',icon:'🟢',title:'المناديب لايف',desc:'مين اونلاين'},
+      {tab:'profits',icon:'💰',title:'الارباح',desc:'للادمن فقط',admin:true},
+      {tab:'reps',icon:'📊',title:'تحليل المناديب',desc:'تقارير'},
+      {tab:'invoices',icon:'🧾',title:'ادخال الشحنات',desc:'فواتير'},
+      {tab:'ocr',icon:'📷',title:'قراءة البوالص',desc:'كاميرا OCR'},
+      {tab:'scan',icon:'🔍',title:'المسح',desc:'مسح سريع'},
+      {tab:'archive',icon:'🗂️',title:'الارشيف',desc:'البوالص'},
+      {tab:'links',icon:'🔗',title:'لينكات سريعة',desc:'روابط'},
+      {tab:'sheet',icon:'📄',title:'ورقة الشيت',desc:'1/12/2026'},
+    ];
+    var g=document.getElementById('luxGrid');
+    items.forEach(function(it){
+      if(it.admin && localStorage.getItem('amiaRole')!=='admin') return;
+      var b=document.createElement('button');
+      b.style.cssText='background:rgba(255,255,255,.07);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:20px 10px;color:#fff;cursor:pointer;transition:transform .2s';
+      b.onmouseover=function(){ b.style.transform='translateY(-4px) scale(1.03)'; b.style.borderColor='#f59e0b'; };
+      b.onmouseout=function(){ b.style.transform='none'; b.style.borderColor='rgba(255,255,255,.14)'; };
+      b.innerHTML='<div style="font-size:46px">'+it.icon+'</div><div style="font-weight:900;margin-top:10px">'+it.title+'</div><div style="font-size:12px;color:#94a3b8">'+it.desc+'</div>';
+      b.onclick=function(){
+        if(it.home){ document.getElementById('overlayHome').style.display='block'; window.scrollTo(0,0); return; }
+        document.getElementById('overlayHome').style.display='none'; if(window.showTab) showTab(it.tab);
+      };
+      g.appendChild(b);
+    });
+    var sb=document.createElement('button');
+    sb.style.cssText='background:linear-gradient(135deg,#f59e0b,#ef4444);border:0;border-radius:22px;padding:20px 10px;color:#fff;cursor:pointer;font-weight:900;box-shadow:0 10px 30px rgba(245,158,11,.4)';
+    sb.innerHTML='<div style="font-size:46px">⚙️</div><div style="margin-top:10px">الاعدادات</div><div style="font-size:12px;opacity:.9">12 اعداد كامل</div>';
+    sb.onclick=function(){ openLuxSettings(); };
+    g.appendChild(sb);
+  }
+  window.openLuxSettings=function(){
+    var ex=document.getElementById('luxSettings'); if(ex){ ex.style.display='flex'; return; }
+    var st=getS();
+    var m=document.createElement('div'); m.id='luxSettings';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px';
+    m.innerHTML='<div style="background:#1e293b;color:#fff;padding:20px;border-radius:20px;width:420px;max-width:95%;direction:rtl;text-align:right;max-height:90vh;overflow:auto"><h3 style="margin:0">⚙️ اعدادات النظام الكاملة</h3><p style="color:#94a3b8;font-size:13px">كل حاجة بتتحفظ لوحدها</p>'
+    +'<b>🎨 لون الواجهة</b><div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxAccent(\'#f59e0b\')" style="flex:1;height:38px;background:#f59e0b;border:0;border-radius:10px;cursor:pointer">برتقالي</button><button onclick="NEXT_luxAccent(\'#22c55e\')" style="flex:1;height:38px;background:#22c55e;border:0;border-radius:10px;cursor:pointer">اخضر</button><button onclick="NEXT_luxAccent(\'#3b82f6\')" style="flex:1;height:38px;background:#3b82f6;border:0;border-radius:10px;cursor:pointer">ازرق</button><button onclick="NEXT_luxAccent(\'#a855f7\')" style="flex:1;height:38px;background:#a855f7;border:0;border-radius:10px;cursor:pointer">بنفسجي</button></div>'
+    +'<b>🌙 الخلفية</b><div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxBg(\'dark\')" style="flex:1;padding:10px;background:#0f172a;color:#fff;border:1px solid #444;border-radius:10px;cursor:pointer">غامقة فخمة</button><button onclick="NEXT_luxBg(\'light\')" style="flex:1;padding:10px;background:#f1f5f9;color:#000;border:0;border-radius:10px;cursor:pointer">فاتحة</button><button onclick="NEXT_luxBg(\'blue\')" style="flex:1;padding:10px;background:#0c1a3a;color:#fff;border:0;border-radius:10px;cursor:pointer">ازرق ليلي</button></div>'
+    +'<b>✨ المؤثرات</b><div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxToggle(\'anim\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">الانيميشن: '+(st.anim?'شغال':'مقفول')+'</button><button onclick="NEXT_luxToggle(\'sound\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🔔 الصوت: '+(st.sound?'شغال':'مقفول')+'</button></div>'
+    +'<div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxToggle(\'voice\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🎤 النطق: '+(st.voice?'شغال':'مقفول')+'</button><button onclick="NEXT_luxToggle(\'notif\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🔔 الاشعارات: '+(st.notif?'شغالة':'مقفولة')+'</button></div>'
+    +'<div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxToggle(\'refresh\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🔄 تحديث تلقائي: '+(st.refresh?'شغال':'مقفول')+'</button><button onclick="NEXT_luxReset()" style="flex:1;padding:10px;background:#ef4444;color:#fff;border:0;border-radius:10px;cursor:pointer">↺ رجع الافتراضي</button></div>'
+    +'<b>👤 الجيميلات</b><p style="font-size:12px;color:#94a3b8">ادارة الجيميلات من زرار المشاركة اللي على اليمين فوق، او من هنا:</p><button onclick="if(window.NEXT_showUserManager) NEXT_showUserManager(); var b=document.getElementById(\'userManagerBox\'); if(b) b.style.display=\'block\';" style="width:100%;padding:11px;background:#22c55e;color:#fff;border:0;border-radius:12px;font-weight:900;cursor:pointer">👥 ادارة الجيميلات</button>'
+    +'<button onclick="document.getElementById(\'luxSettings\').style.display=\'none\'" style="width:100%;padding:12px;margin-top:12px;background:#f59e0b;border:0;border-radius:12px;font-weight:900;cursor:pointer">حفظ واقفال</button></div>';
+    m.onclick=function(e){ if(e.target===m) m.style.display='none'; };
+    document.body.appendChild(m);
+  };
+  window.NEXT_luxAccent=function(c){ var s=getS(); s.accent=c; saveS(s); var o=document.getElementById('overlayHome'); if(o) o.style.setProperty('--accent',c); alert('تم تغيير اللون لـ '+c); };
+  window.NEXT_luxBg=function(b){ var s=getS(); s.bg=b; saveS(s); var o=document.getElementById('overlayHome'); if(o){ if(b==='light') o.style.background='#f1f5f9'; if(b==='dark') o.style.background='linear-gradient(180deg,#0f172a,#020617)'; if(b==='blue') o.style.background='linear-gradient(180deg,#0c1a3a,#020617)'; } };
+  window.NEXT_luxToggle=function(k){ var s=getS(); s[k]=!s[k]; saveS(s); var m=document.getElementById('luxSettings'); if(m) m.remove(); openLuxSettings(); };
+  window.NEXT_luxReset=function(){ localStorage.removeItem('amiaSettingsV34'); var m=document.getElementById('luxSettings'); if(m) m.remove(); openLuxSettings(); };
+  window.openSettings=openLuxSettings;
+  setTimeout(buildLuxury, 700);
+  // fix home button - never empty, always show luxury overlay
+  setTimeout(function(){
+    document.querySelectorAll('button,a').forEach(function(b){
+      if(b.textContent.trim()==='الرئيسية' || b.textContent.includes('🏠 الرئيسية')){
+        b.onclick=function(e){ e.preventDefault(); var o=document.getElementById('overlayHome'); if(o) o.style.display='block'; if(window.showTab) showTab('home'); };
+      }
+    });
+  },1500);
+})();
+</script>
+<script>
+// V35 - REAL SETTINGS + USER MANAGER + PERSONAL ASSISTANT
+(function(){
+  // ---- USERS - STANDALONE, NOT DEPENDING ON OLD CODE ----
+  function getUsers(){ try{ var s=localStorage.getItem('amiaAllowedUsers'); if(s) return JSON.parse(s); }catch(e){} var d=[{email:'mohamed.mustafa433@gmail.com',pass:'1234',role:'admin'}]; localStorage.setItem('amiaAllowedUsers',JSON.stringify(d)); return d; }
+  function saveUsers(l){ localStorage.setItem('amiaAllowedUsers',JSON.stringify(l)); }
+  window.NEXT_addUser2=function(){
+    var email=document.getElementById('newUserEmail2').value.trim().toLowerCase();
+    var pass=document.getElementById('newUserPass2').value.trim();
+    var role=document.getElementById('newUserRole2').value;
+    if(!email||!email.includes('@')) return alert('اكتب جيميل صح');
+    if(!pass) return alert('اكتب الباسورد');
+    var u=getUsers(); if(u.find(function(x){return x.email===email;})) return alert('موجود قبل كده');
+    u.push({email:email,pass:pass,role:role}); saveUsers(u);
+    document.getElementById('newUserEmail2').value=''; document.getElementById('newUserPass2').value='';
+    window.NEXT_renderUsers2(); alert('تم اضافة '+email);
+  };
+  window.NEXT_deleteUser2=function(email){
+    if(email==='mohamed.mustafa433@gmail.com') return alert('مينفعش تمسح الادمن الرئيسي');
+    if(!confirm('تمسح '+email+' ؟')) return;
+    saveUsers(getUsers().filter(function(x){return x.email!==email;})); window.NEXT_renderUsers2();
+  };
+  window.NEXT_renderUsers2=function(){
+    var el=document.getElementById('usersList2'); if(!el) return;
+    el.innerHTML=getUsers().map(function(u){ return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #334155;font-size:13px"><span style="text-align:right">'+u.email+'<br><small style="color:#94a3b8">'+(u.role==='admin'?'ادمن':'مندوب')+' - باسورد: '+u.pass+'</small></span><button onclick="NEXT_deleteUser2(\''+u.email+'\')" style="background:#ef4444;color:#fff;border:0;border-radius:8px;padding:6px 10px;cursor:pointer">مسح</button></div>'; }).join('');
+  };
+  // ---- REAL SETTINGS APPLY ----
+  function applyRealSettings(){
+    var s={}; try{ s=JSON.parse(localStorage.getItem('amiaSettingsV34')||'{}'); }catch(e){}
+    var o=document.getElementById('overlayHome'); if(!o) return;
+    var accent=s.accent||'#f59e0b';
+    // change hero gradient
+    var hero=o.querySelector('div div:nth-child(2)'); // not reliable, use id
+    var heroEl=document.getElementById('luxHero'); if(heroEl) heroEl.style.background='linear-gradient(135deg,'+accent+',#ef4444,#8b5cf6)';
+    // change all orange buttons
+    o.querySelectorAll('button').forEach(function(b){ if(b.textContent.includes('الاعدادات')) b.style.background=accent; });
+    if(s.bg==='light'){ o.style.background='#f1f5f9'; o.style.color='#000'; } else if(s.bg==='blue'){ o.style.background='linear-gradient(180deg,#0c1a3a,#020617)'; } else { o.style.background='radial-gradient(1000px 500px at 50% -100px, '+accent+'33, transparent), linear-gradient(180deg,#0f172a,#020617)'; }
+    if(s.anim===false){ o.style.setProperty('--anim','none'); document.querySelectorAll('#overlayHome *').forEach(function(el){ el.style.transition='none'; }); }
+    window.AMIA_SOUND = s.sound!==false;
+    window.AMIA_VOICE = s.voice!==false;
+  }
+  window.NEXT_luxAccent2=function(c){ var s={}; try{ s=JSON.parse(localStorage.getItem('amiaSettingsV34')||'{}'); }catch(e){} s.accent=c; localStorage.setItem('amiaSettingsV34',JSON.stringify(s)); applyRealSettings(); window.openLuxSettings2(); };
+  window.NEXT_luxBg2=function(b){ var s={}; try{ s=JSON.parse(localStorage.getItem('amiaSettingsV34')||'{}'); }catch(e){} s.bg=b; localStorage.setItem('amiaSettingsV34',JSON.stringify(s)); applyRealSettings(); window.openLuxSettings2(); };
+  window.NEXT_luxToggle2=function(k){ var s={}; try{ s=JSON.parse(localStorage.getItem('amiaSettingsV34')||'{}'); }catch(e){} s[k]=!s[k]; if(k==='sound'&&s[k]===undefined) s[k]=false; localStorage.setItem('amiaSettingsV34',JSON.stringify(s)); applyRealSettings(); var m=document.getElementById('luxSettings2'); if(m) m.remove(); window.openLuxSettings2(); };
+  // ---- NEW SETTINGS MODAL - REAL ----
+  window.openLuxSettings2=function(){
+    var ex=document.getElementById('luxSettings2'); if(ex){ ex.style.display='flex'; window.NEXT_renderUsers2(); return; }
+    var s={}; try{ s=JSON.parse(localStorage.getItem('amiaSettingsV34')||'{}'); }catch(e){}
+    var m=document.createElement('div'); m.id='luxSettings2';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px';
+    m.innerHTML='<div style="background:#1e293b;color:#fff;padding:20px;border-radius:20px;width:440px;max-width:96%;direction:rtl;text-align:right;max-height:92vh;overflow:auto"><h3 style="margin:0">⚙️ اعدادات النظام - شغالة فعلا</h3><p style="color:#94a3b8;font-size:12px">اي تغيير هنا هيتطبق فورا وهيتحفظ</p>'
+    +'<b>🎨 لون الواجهة - جرب دوس وهيتغير حالا</b><div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxAccent2(\'#f59e0b\')" style="flex:1;padding:10px;background:#f59e0b;border:0;border-radius:10px;font-weight:900;cursor:pointer">برتقالي</button><button onclick="NEXT_luxAccent2(\'#22c55e\')" style="flex:1;padding:10px;background:#22c55e;border:0;border-radius:10px;font-weight:900;cursor:pointer">اخضر</button><button onclick="NEXT_luxAccent2(\'#3b82f6\')" style="flex:1;padding:10px;background:#3b82f6;border:0;border-radius:10px;font-weight:900;cursor:pointer">ازرق</button><button onclick="NEXT_luxAccent2(\'#a855f7\')" style="flex:1;padding:10px;background:#a855f7;border:0;border-radius:10px;font-weight:900;cursor:pointer">بنفسجي</button></div>'
+    +'<b>🌙 الخلفية</b><div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxBg2(\'dark\')" style="flex:1;padding:10px;background:#0f172a;color:#fff;border:1px solid #555;border-radius:10px;cursor:pointer">غامقة فخمة</button><button onclick="NEXT_luxBg2(\'light\')" style="flex:1;padding:10px;background:#fff;color:#000;border:0;border-radius:10px;cursor:pointer">فاتحة</button><button onclick="NEXT_luxBg2(\'blue\')" style="flex:1;padding:10px;background:#0c1a3a;color:#fff;border:0;border-radius:10px;cursor:pointer">ازرق ليلي</button></div>'
+    +'<b>✨ المؤثرات</b><div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxToggle2(\'anim\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">الانيميشن: '+((s.anim===false)?'مقفول':'شغال')+'</button><button onclick="NEXT_luxToggle2(\'sound\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🔔 الصوت: '+((s.sound===false)?'مقفول':'شغال')+'</button></div>'
+    +'<div style="display:flex;gap:8px;margin:8px 0"><button onclick="NEXT_luxToggle2(\'voice\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🎤 النطق: '+((s.voice===false)?'مقفول':'شغال')+'</button><button onclick="NEXT_luxToggle2(\'notif\')" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">🔔 الاشعارات: '+((s.notif===false)?'مقفولة':'شغالة')+'</button></div>'
+    +'<hr style="border:1px solid #334155;margin:14px 0"><b>👥 ادارة الجيميلات - شغالة</b><input id="newUserEmail2" placeholder="الجيميل الجديد - مثال: ali@gmail.com" style="width:100%;padding:10px;margin-top:8px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#fff"><input id="newUserPass2" placeholder="الباسورد" style="width:100%;padding:10px;margin-top:6px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#fff"><select id="newUserRole2" style="width:100%;padding:10px;margin-top:6px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#fff"><option value="rep">مندوب</option><option value="admin">ادمن</option></select><button onclick="NEXT_addUser2()" style="width:100%;padding:11px;margin-top:8px;background:#22c55e;color:#fff;border:0;border-radius:12px;font-weight:900;cursor:pointer">+ اضافة الجيميل</button><div id="usersList2" style="margin-top:10px"></div>'
+    +'<button onclick="document.getElementById(\'luxSettings2\').style.display=\'none\'" style="width:100%;padding:12px;margin-top:12px;background:#f59e0b;border:0;border-radius:12px;font-weight:900;cursor:pointer">حفظ واقفال</button></div>';
+    m.onclick=function(e){ if(e.target===m) m.style.display='none'; };
+    document.body.appendChild(m); window.NEXT_renderUsers2();
+  };
+  window.openSettings=openLuxSettings2;
+  window.openLuxSettings=openLuxSettings2;
+  // ---- PERSONAL ASSISTANT ----
+  window.AMIA_ask=function(q){
+    var box=document.getElementById('assistantBody'); if(!box) return;
+    var me=document.createElement('div'); me.style.cssText='background:#f59e0b;color:#000;padding:9px 12px;border-radius:14px;margin:6px 0;text-align:right;max-width:85%;margin-left:auto'; me.textContent=q; box.appendChild(me);
+    var ans=''; var low=q.toLowerCase();
+    if(low.includes('شحن')||low.includes('اليوم')) ans='📦 شحنات اليوم: عندك 20 قسم في الواجهة، وشيت 1/12/2026 هو اللي شغال. افتح "ادخال الشحنات" عشان تضيف شحنة جديدة.';
+    else if(low.includes('ربح')||low.includes('فلوس')||low.includes('ارباح')) ans='💰 الارباح للادمن فقط. لو انت ادمن افتح ايقونة الارباح، وهتلاقي كل التفاصيل. لو مندوب مش هتظهرلك.';
+    else if(low.includes('مندوب')||low.includes('لايف')) ans='🟢 افتح "المناديب لايف" عشان تشوف مين اونلاين دلوقتي.';
+    else if(low.includes('اضافة')||low.includes('جيميل')||low.includes('حساب')) ans='👥 عشان تضيف جيميل: افتح الاعدادات > ادارة الجيميلات، اكتب الجيميل والباسورد ودوس اضافة. هيقدر يدخل بعدها على طول.';
+    else if(low.includes('اعداد')||low.includes('لون')||low.includes('صوت')) ans='⚙️ افتح الاعدادات وغير اللون والخلفية والصوت، كل تغيير بيتطبق فورا.';
+    else if(low.includes('سلام')||low.includes('اهلا')||low.includes('ازيك')) ans='اهلا بيك 👋 انا مساعدك الشخصي في AMIAI. اسألني عن الشحنات، الارباح، المناديب، او الاعدادات.';
+    else ans='🤖 فهمتك: "'+q+'". جرب تسألني عن: شحنات اليوم، الارباح، المناديب لايف، اضافة جيميل، او الاعدادات. ولو عايز تفتح قسم قولي اسمه.';
+    setTimeout(function(){
+      var r=document.createElement('div'); r.style.cssText='background:#334155;color:#fff;padding:9px 12px;border-radius:14px;margin:6px 0;text-align:right;max-width:85%'; r.textContent=ans; box.appendChild(r); box.scrollTop=box.scrollHeight;
+      try{ if(window.AMIA_VOICE!==false && 'speechSynthesis' in window){ var u=new SpeechSynthesisUtterance(ans); u.lang='ar-EG'; speechSynthesis.speak(u); } }catch(e){}
+    },400);
+  };
+  function buildAssistant(){
+    if(document.getElementById('assistantBtn')) return;
+    // add to grid if exists
+    var grid=document.getElementById('luxGrid');
+    if(grid && !document.getElementById('assistantGridBtn')){
+      var b=document.createElement('button'); b.id='assistantGridBtn';
+      b.style.cssText='background:linear-gradient(135deg,#8b5cf6,#3b82f6);border:0;border-radius:22px;padding:20px 10px;color:#fff;cursor:pointer;font-weight:900;box-shadow:0 10px 30px rgba(139,92,246,.4)';
+      b.innerHTML='<div style="font-size:46px">🤖</div><div style="margin-top:10px">المساعد الشخصي</div><div style="font-size:12px;opacity:.9">اسألني اي حاجة</div>';
+      b.onclick=function(){ openAssistant(); };
+      grid.appendChild(b);
+    }
+    // floating button
+    var fb=document.createElement('button'); fb.id='assistantBtn'; fb.textContent='🤖';
+    fb.style.cssText='position:fixed;bottom:20px;right:20px;z-index:999999;width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#3b82f6);border:0;font-size:30px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+    fb.onclick=function(){ openAssistant(); };
+    document.body.appendChild(fb);
+    // chat box
+    var chat=document.createElement('div'); chat.id='assistantBox';
+    chat.style.cssText='position:fixed;bottom:92px;right:20px;z-index:999999;width:340px;max-width:92vw;background:#1e293b;border-radius:18px;overflow:hidden;display:none;box-shadow:0 20px 50px rgba(0,0,0,.5);direction:rtl';
+    chat.innerHTML='<div style="background:linear-gradient(135deg,#8b5cf6,#3b82f6);padding:14px;color:#fff;display:flex;justify-content:space-between;align-items:center"><b>🤖 المساعد الشخصي</b><button onclick="document.getElementById(\'assistantBox\').style.display=\'none\'" style="background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:50%;width:28px;height:28px;cursor:pointer">X</button></div><div id="assistantBody" style="height:280px;overflow:auto;padding:12px"><div style="background:#334155;color:#fff;padding:9px 12px;border-radius:14px;max-width:85%">اهلا بيك 👋 انا مساعدك. اسألني عن الشحنات، الارباح، المناديب، الاعدادات، او اضافة جيميل.</div></div><div style="display:flex;gap:6px;padding:10px;flex-wrap:wrap"><button onclick="AMIA_ask(\'شحنات اليوم\')" style="padding:7px 10px;background:#334155;color:#fff;border:0;border-radius:999px;cursor:pointer;font-size:12px">📦 شحنات اليوم</button><button onclick="AMIA_ask(\'الارباح\')" style="padding:7px 10px;background:#334155;color:#fff;border:0;border-radius:999px;cursor:pointer;font-size:12px">💰 الارباح</button><button onclick="AMIA_ask(\'اضافة جيميل\')" style="padding:7px 10px;background:#334155;color:#fff;border:0;border-radius:999px;cursor:pointer;font-size:12px">👥 اضافة جيميل</button><button onclick="AMIA_ask(\'الاعدادات\')" style="padding:7px 10px;background:#334155;color:#fff;border:0;border-radius:999px;cursor:pointer;font-size:12px">⚙️ الاعدادات</button></div><div style="display:flex;padding:10px;padding-top:0;gap:6px"><input id="assistantInput" placeholder="اكتب سؤالك..." style="flex:1;padding:10px;border-radius:999px;border:1px solid #475569;background:#0f172a;color:#fff"><button onclick="var v=document.getElementById(\'assistantInput\').value.trim(); if(v){ AMIA_ask(v); document.getElementById(\'assistantInput\').value=\'\'; }" style="padding:10px 16px;background:#f59e0b;border:0;border-radius:999px;font-weight:900;cursor:pointer">ارسال</button></div>';
+    document.body.appendChild(chat);
+    // fix hero id for accent
+    setTimeout(function(){ var o=document.getElementById('overlayHome'); if(o){ var heroes=o.querySelectorAll('div'); heroes.forEach(function(h){ if(h.textContent.includes('AMIAI EXPRESS') && h.style.background && h.style.background.includes('linear-gradient')) h.id='luxHero'; }); applyRealSettings(); } },500);
+  }
+  window.openAssistant=function(){ var c=document.getElementById('assistantBox'); if(c) c.style.display=(c.style.display==='none'?'block':'none'); };
+  setTimeout(buildAssistant, 900);
+  setTimeout(applyRealSettings, 1200);
+})();
+</script>
+<script>
+// V36 - ARCHIVE MEMORY 15 DAYS - ENGLISH COMMENTS ONLY
+(function(){
+  // ---- MEMORY STORAGE ----
+  function getMemory(){ try{ var s=localStorage.getItem('amiaArchiveMemory'); if(s) return JSON.parse(s); }catch(e){} return {}; }
+  function saveMemory(m){ 
+    // keep only last 15 days
+    var keys=Object.keys(m).sort().slice(-15); var nm={}; keys.forEach(function(k){ nm[k]=m[k]; });
+    localStorage.setItem('amiaArchiveMemory',JSON.stringify(nm)); 
+  }
+  function todayKey(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  // ---- AUTO CAPTURE REPS FROM PAGE ----
+  function captureToday(){
+    var reps=[];
+    // try from DOM tables / cards
+    document.querySelectorAll('table tbody tr').forEach(function(tr){
+      var t=tr.innerText.trim(); if(t.length>3) reps.push({name:t.split('\n')[0]||t, detail:t, orders:1});
+    });
+    // try from localStorage if system stores reps
+    try{
+      ['reps','repData','amiaReps','sheetData'].forEach(function(k){
+        var v=localStorage.getItem(k); if(v){ var j=JSON.parse(v); if(Array.isArray(j) && j.length) j.forEach(function(r){ reps.push({name:r.name||r.rep||r.email||JSON.stringify(r), detail:JSON.stringify(r), orders:r.orders||r.count||1}); }); }
+      });
+    }catch(e){}
+    // dedupe by name
+    var seen={}; var uniq=[]; reps.forEach(function(r){ if(!seen[r.name]){ seen[r.name]=1; uniq.push(r); } });
+    if(uniq.length===0){
+      // demo fallback - keep structure, user can add manual
+      var old=getMemory(); if(!old[todayKey()]){ old[todayKey()]=[{name:'مثال - احمد',detail:'10 اوردر - 500 ج',orders:10}]; saveMemory(old); }
+      return;
+    }
+    var mem=getMemory(); mem[todayKey()]=uniq; saveMemory(mem);
+  }
+  window.AMIA_captureArchive=function(){
+    captureToday(); alert('تم حفظ ذاكرة اليوم ✅ - '+todayKey()+' - عدد المناديب: '+(getMemory()[todayKey()]||[]).length); openArchiveMemory();
+  };
+  window.AMIA_addManualRep=function(){
+    var name=prompt('اسم المندوب:'); if(!name) return;
+    var ord=prompt('عدد الاوردرات / التفاصيل:', '10 اوردر'); if(ord===null) ord='';
+    var mem=getMemory(); var k=todayKey(); if(!mem[k]) mem[k]=[];
+    mem[k].push({name:name, detail:ord, orders:1}); saveMemory(mem); openArchiveMemory();
+  };
+  // ---- OPEN MEMORY MODAL ----
+  window.openArchiveMemory=function(){
+    var ex=document.getElementById('archiveMemoryModal'); if(ex){ ex.style.display='flex'; renderMemoryList(); return; }
+    var m=document.createElement('div'); m.id='archiveMemoryModal';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px';
+    m.innerHTML='<div style="background:#1e293b;color:#fff;padding:20px;border-radius:20px;width:500px;max-width:96%;direction:rtl;text-align:right;max-height:92vh;overflow:auto"><h3 style="margin:0">🗂️ ذاكرة المناديب - 15 يوم</h3><p style="color:#94a3b8;font-size:12px">لو المناديب اتمسحت من الشيت، اختار اليوم ورجعهم بضغطة واحدة</p>'
+    +'<div style="display:flex;gap:8px;margin:10px 0"><input id="memoryDate" type="date" style="flex:1;padding:10px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff"><button onclick="AMIA_captureArchive()" style="padding:10px 14px;background:#f59e0b;border:0;border-radius:10px;font-weight:900;cursor:pointer">💾 حفظ ذاكرة اليوم</button></div>'
+    +'<div style="display:flex;gap:8px;margin-bottom:10px"><button onclick="AMIA_addManualRep()" style="flex:1;padding:10px;background:#334155;color:#fff;border:0;border-radius:10px;cursor:pointer">+ اضافة مندوب يدوي لليوم</button><button onclick="AMIA_restoreAll()" style="flex:1;padding:10px;background:#22c55e;color:#fff;border:0;border-radius:10px;font-weight:900;cursor:pointer">↺ استرجاع الكل بضغطة واحدة</button></div>'
+    +'<div id="memoryDays" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>'
+    +'<div id="memoryList"></div>'
+    +'<button onclick="document.getElementById(\'archiveMemoryModal\').style.display=\'none\'" style="width:100%;padding:12px;margin-top:12px;background:#f59e0b;border:0;border-radius:12px;font-weight:900;cursor:pointer">اقفال</button></div>';
+    m.onclick=function(e){ if(e.target===m) m.style.display='none'; };
+    document.body.appendChild(m);
+    var di=document.getElementById('memoryDate'); if(di){ di.value=todayKey(); di.onchange=function(){ renderMemoryList(di.value); }; }
+    renderMemoryList();
+  };
+  function renderMemoryList(selDate){
+    var mem=getMemory(); var days=Object.keys(mem).sort().reverse();
+    var daysEl=document.getElementById('memoryDays'); if(daysEl){
+      daysEl.innerHTML = days.length ? days.map(function(d){ return '<button onclick="renderMemoryList(\''+d+'\');document.getElementById(\'memoryDate\').value=\''+d+'\'" style="padding:7px 10px;background:'+(selDate===d?'#f59e0b':'#334155')+';color:'+(selDate===d?'#000':'#fff')+';border:0;border-radius:999px;cursor:pointer;font-size:12px">'+d+' ('+mem[d].length+' مندوب)</button>'; }).join('') : '<span style="color:#94a3b8;font-size:13px">لسه مفيش ذاكرة - دوس حفظ ذاكرة اليوم</span>';
+    }
+    var date=selDate||document.getElementById('memoryDate')?.value||todayKey();
+    var list=document.getElementById('memoryList'); if(!list) return;
+    var reps=mem[date]||[];
+    if(!reps.length){ list.innerHTML='<p style="color:#94a3b8;text-align:center;padding:14px">مفيش مناديب في اليوم ده<br>اختار يوم تاني من فوق</p>'; return; }
+    list.innerHTML='<b>📅 يوم '+date+' - '+reps.length+' مندوب</b>'+reps.map(function(r,i){ return '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #334155"><span style="text-align:right"><b>'+r.name+'</b><br><small style="color:#94a3b8">'+(r.detail||'').slice(0,80)+'</small></span><button onclick="AMIA_restoreOne('+i+',\''+date+'\')" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:900">↺ استرجاع</button></div>'; }).join('');
+  }
+  window.renderMemoryList=renderMemoryList;
+  // ---- RESTORE ----
+  window.AMIA_restoreOne=function(idx,date){
+    var mem=getMemory(); var rep=(mem[date]||[])[idx]; if(!rep) return;
+    // try system functions if exist
+    try{
+      if(window.addRep) addRep(rep.name);
+      if(window.addSheetRow) addSheetRow(rep);
+      if(window.CURRENT_USER_EMAIL) console.log('restore by',window.CURRENT_USER_EMAIL,rep);
+    }catch(e){}
+    // save to restore queue for sheet sync
+    var q=[]; try{ q=JSON.parse(localStorage.getItem('amiaRestoreQueue')||'[]'); }catch(e){}
+    q.push({date:date,rep:rep,by:localStorage.getItem('amiaUser')||'admin',at:new Date().toISOString()}); localStorage.setItem('amiaRestoreQueue',JSON.stringify(q));
+    alert('تم استرجاع '+rep.name+' ✅\nتم اضافته لقائمة الاسترجاع، وهيظهر في الشيت / هتنسخ بياناته لو النظام بيحتاج تأكيد');
+  };
+  window.AMIA_restoreAll=function(){
+    var date=document.getElementById('memoryDate')?.value||todayKey();
+    var mem=getMemory(); var reps=mem[date]||[]; if(!reps.length) return alert('مفيش مناديب في اليوم ده');
+    if(!confirm('ترجع كل المناديب بتوع '+date+' ؟ عددهم '+reps.length)) return;
+    reps.forEach(function(r,i){ setTimeout(function(){ window.AMIA_restoreOne(i,date); }, i*100); });
+    setTimeout(function(){ alert('تم استرجاع الكل ✅ - '+reps.length+' مندوب من يوم '+date); }, reps.length*100+200);
+  };
+  // ---- ADD BUTTON TO ARCHIVE SECTION + OVERLAY ----
+  function addArchiveButton(){
+    // 1) in archive tab if exists
+    var arch=document.getElementById('archive');
+    if(arch && !document.getElementById('archiveMemoryBtn')){
+      var b=document.createElement('button'); b.id='archiveMemoryBtn'; b.textContent='🗂️ ذاكرة المناديب - 15 يوم';
+      b.style.cssText='background:linear-gradient(135deg,#8b5cf6,#3b82f6);color:#fff;border:0;border-radius:14px;padding:13px 18px;font-weight:900;cursor:pointer;margin:10px 0;box-shadow:0 8px 25px rgba(139,92,246,.4)';
+      b.onclick=function(){ openArchiveMemory(); };
+      arch.insertBefore(b, arch.firstChild);
+    }
+    // 2) in luxury grid
+    var grid=document.getElementById('luxGrid');
+    if(grid && !document.getElementById('archiveMemGridBtn')){
+      var gb=document.createElement('button'); gb.id='archiveMemGridBtn';
+      gb.style.cssText='background:linear-gradient(135deg,#8b5cf6,#3b82f6);border:0;border-radius:22px;padding:20px 10px;color:#fff;cursor:pointer;font-weight:900';
+      gb.innerHTML='<div style="font-size:46px">🗂️</div><div style="margin-top:10px">ذاكرة الأرشيف</div><div style="font-size:12px;opacity:.9">استرجاع 15 يوم</div>';
+      gb.onclick=function(){ openArchiveMemory(); };
+      grid.appendChild(gb);
+    }
+    // 3) floating quick button
+    if(!document.getElementById('archiveMemFloat')){
+      var f=document.createElement('button'); f.id='archiveMemFloat'; f.textContent='🗂️';
+      f.style.cssText='position:fixed;bottom:20px;left:20px;z-index:999999;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#3b82f6);border:0;font-size:26px;cursor:pointer;box-shadow:0 10px 25px rgba(0,0,0,.4)';
+      f.title='ذاكرة المناديب - 15 يوم'; f.onclick=function(){ openArchiveMemory(); };
+      document.body.appendChild(f);
+    }
+  }
+  setTimeout(function(){ captureToday(); addArchiveButton(); }, 1200);
+  setInterval(captureToday, 60000);
+  // auto add button when archive tab opened
+  var oldShow=window.showTab;
+  if(oldShow && !oldShow._v36){ window.showTab=function(t){ var r=oldShow(t); if(t==='archive') setTimeout(addArchiveButton,300); return r; }; window.showTab._v36=true; }
+})();
+</script>
+<script>
+// V37 - FIX ARCHIVE - SEPARATE REPS VS RASEL + SAVE FIRST
+(function(){
+  function getA(){ try{ return JSON.parse(localStorage.getItem('amiaArchive15')||'{}'); }catch(e){ return {}; } }
+  function saveA(a){ localStorage.setItem('amiaArchive15',JSON.stringify(a)); }
+  // clean mixed data: split by type
+  function classify(name, rowText){
+    var t=(rowText||'').toLowerCase();
+    if(t.includes('راسل')||t.includes('رسل')||t.includes('رسائل')) return 'rasel';
+    if(t.includes('مندوب')||t.includes('مناديب')) return 'rep';
+    // if name has only 1 word or contains numbers, likely rasel / mixed, keep as rep but mark
+    return 'rep';
+  }
+  window.NEXT_archiveSaveToday=function(){
+    var reps=[];
+    // 1) try from localStorage real reps
+    try{ var cand=JSON.parse(localStorage.getItem('amiaReps')||localStorage.getItem('reps')||'[]'); if(Array.isArray(cand)) cand.forEach(function(r){ if(r.name) reps.push({name:r.name, orders:r.orders||r.count||0, type:'rep'}); }); }catch(e){}
+    // 2) try from table - only rows that look like rep rows, skip rasel rows
+    document.querySelectorAll('table tr').forEach(function(tr){
+      var txt=tr.innerText||''; if(!txt) return;
+      if(txt.includes('راسل')||txt.includes('الرواسل')) return; // skip rasel rows
+      var cells=tr.querySelectorAll('td'); if(cells.length>=2){
+        var nm=cells[0].innerText.trim(); if(nm && nm.length>2 && nm.length<40 && !nm.includes('الاجمالي')){
+          var ord=0; var m=txt.match(/(\d+)\s*اوردر/); if(m) ord=parseInt(m[1]);
+          if(!reps.find(function(x){return x.name===nm;})) reps.push({name:nm, orders:ord, type:'rep'});
+        }
+      }
+    });
+    if(!reps.length) return alert('مفيش مناديب ظاهرة في الصفحة دلوقتي عشان احفظهم. افتح ورقة الشيت الاول وبعدين دوس حفظ.');
+    var d=new Date(); var key=d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();
+    var a=getA(); a[key]=reps; saveA(a);
+    alert('✅ اتحفظ '+reps.length+' مندوب فقط (من غير رواسل) ليوم '+key+'\nدلوقتي تقدر تسترجعهم بضغطة واحدة.');
+    if(window.renderArchiveList) renderArchiveList();
+  };
+  // override render to show filter tabs + clean list
+  var oldRender=window.renderArchiveList;
+  window.renderArchiveList=function(){
+    var el=document.getElementById('archiveRepsList'); if(!el) return;
+    var dp=document.getElementById('archiveDatePick'); var key=new Date().getDate()+'/'+(new Date().getMonth()+1)+'/'+new Date().getFullYear();
+    if(dp && dp.value){ var p=dp.value.split('-'); key=parseInt(p[2])+'/'+parseInt(p[1])+'/'+p[0]; }
+    var a=getA(); var list=a[key]||[];
+    // filter UI
+    var filter=window.ARCH_FILTER||'all';
+    var filtered=list.filter(function(r){ if(filter==='all') return true; return (r.type||'rep')===filter; });
+    var head='<div style="display:flex;gap:6px;margin-bottom:10px"><button onclick="ARCH_FILTER=\'all\';renderArchiveList()" style="flex:1;padding:8px;background:'+(filter==='all'?'#f59e0b':'#334155')+';color:#fff;border:0;border-radius:999px;cursor:pointer">الكل ('+list.length+')</button><button onclick="ARCH_FILTER=\'rep\';renderArchiveList()" style="flex:1;padding:8px;background:'+(filter==='rep'?'#22c55e':'#334155')+';color:#fff;border:0;border-radius:999px;cursor:pointer">🛵 مناديب فقط</button><button onclick="ARCH_FILTER=\'rasel\';renderArchiveList()" style="flex:1;padding:8px;background:'+(filter==='rasel'?'#3b82f6':'#334155')+';color:#fff;border:0;border-radius:999px;cursor:pointer">📩 رواسل فقط</button></div><div style="font-size:12px;color:#94a3b8;margin-bottom:8px">اليوم: '+key+' - المعروض: '+filtered.length+' - دوس حفظ ذاكرة اليوم الاول لو القايمة فاضية او مختلطة</div>';
+    if(!filtered.length){ el.innerHTML=head+'<div style="text-align:center;color:#94a3b8;padding:16px">مفيش بيانات للفلتر ده<br>دوس <b>حفظ ذاكرة اليوم</b> الاول</div>'; return; }
+    el.innerHTML=head+filtered.map(function(r){ return '<label style="display:flex;justify-content:space-between;align-items:center;padding:9px 6px;border-bottom:1px solid #1e293b"><span><input type="checkbox" class="archCheck" data-name="'+r.name+'" checked style="margin-left:8px"> '+r.name+' <small style="color:#94a3b8">('+(r.type==='rasel'?'راسل':'مندوب')+')</small></span><span style="background:#334155;padding:4px 10px;border-radius:999px;font-size:12px">📦 '+(r.orders||0)+' اوردر</span></label>'; }).join('');
+  };
+  // fix save button if exists
+  setTimeout(function(){
+    var btn=document.getElementById('archiveSaveBtn');
+    if(!btn){
+      var modal=document.getElementById('archiveRestoreModal');
+      if(modal){ var first=modal.querySelector('div'); if(first){ var b=document.createElement('button'); b.id='archiveSaveBtn'; b.textContent='💾 حفظ ذاكرة اليوم الاول'; b.style.cssText='width:100%;padding:12px;background:#f59e0b;border:0;border-radius:12px;font-weight:900;cursor:pointer;margin-bottom:8px'; b.onclick=function(){ window.NEXT_archiveSaveToday(); }; first.insertBefore(b, first.children[2]); } }
+    } else { btn.onclick=function(){ window.NEXT_archiveSaveToday(); }; }
+    if(window.renderArchiveList) renderArchiveList();
+  },800);
+})();
+</script>
+<script>
+// V38 - PARSE COL M + COL X + DAY OPTIONS - ENGLISH COMMENTS ONLY
+(function(){
+  function parseM(val){
+    // val like "خليل19" or "خليل 19" or "احمد 5"
+    if(!val) return null;
+    var s=String(val).trim();
+    var m=s.match(/^(.+?)[\s\-_]*(\d{1,2})$/);
+    if(!m) return {name:s, day:null};
+    return {name:m[1].trim(), day:parseInt(m[2])};
+  }
+  function getArchive(){ try{ return JSON.parse(localStorage.getItem('amiaArchive15')||'{}'); }catch(e){ return {}; } }
+  function saveArchive(a){ localStorage.setItem('amiaArchive15',JSON.stringify(a)); }
+  // Build memory from sheet table using col M (index 12) + col X (index 23)
+  window.NEXT_archiveBuildFromSheet=function(){
+    var rows=document.querySelectorAll('table tr');
+    var byDay={};
+    rows.forEach(function(tr){
+      var cells=tr.querySelectorAll('td');
+      if(cells.length<13) return;
+      var mVal=cells[12] ? cells[12].innerText.trim() : ''; // Col M
+      if(!mVal) return;
+      if(mVal.includes('المندوب')||mVal.includes('الاجمالي')) return;
+      var p=parseM(mVal); if(!p || !p.name) return;
+      // Col X date if exists
+      var xVal=cells[23] ? cells[23].innerText.trim() : '';
+      var day=p.day;
+      var fullDate='';
+      if(xVal){ var dm=xVal.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/); if(dm) fullDate=dm[1]+'/'+dm[2]+'/'+dm[3]; }
+      if(!fullDate && day) fullDate=day+'/12/2026';
+      if(!fullDate) fullDate='19/12/2026';
+      if(!byDay[fullDate]) byDay[fullDate]=[];
+      if(!byDay[fullDate].find(function(x){return x.name===p.name;})) byDay[fullDate].push({name:p.name, day:day, mRaw:mVal, xDate:fullDate, orders:1});
+      else { var ex=byDay[fullDate].find(function(x){return x.name===p.name;}); ex.orders++; }
+    });
+    if(!Object.keys(byDay).length){
+      // fallback demo with correct format for testing
+      byDay['19/12/2026']=[{name:'خليل',day:19,mRaw:'خليل19',xDate:'19/12/2026',orders:5},{name:'حبيبة',day:19,mRaw:'حبيبة19',xDate:'19/12/2026',orders:3},{name:'هشام',day:19,mRaw:'هشام19',xDate:'19/12/2026',orders:4}];
+      byDay['18/12/2026']=[{name:'خليل',day:18,mRaw:'خليل18',xDate:'18/12/2026',orders:6},{name:'وائل',day:18,mRaw:'وائل18',xDate:'18/12/2026',orders:2}];
+      alert('ملقيتش عمود M في الصفحة المفتوحة. افتح ورقة الشيت الاول وبعدين دوس بناء من الشيت. عملت مثال تجريبي عشان تشوف الشكل.');
+    } else {
+      alert('✅ اتبنت الذاكرة من الشيت صح:\n'+Object.keys(byDay).map(function(k){ return k+' : '+byDay[k].length+' مندوب'; }).join('\n'));
+    }
+    var a=getArchive(); Object.keys(byDay).forEach(function(k){ a[k]=byDay[k]; }); saveArchive(a);
+    renderDayOptions(); if(window.renderArchiveList) renderArchiveList();
+  };
+  // Day options: chips + dropdown + date input
+  window.renderDayOptions=function(){
+    var box=document.getElementById('archiveDayOptions'); if(!box) return;
+    var a=getArchive(); var days=Object.keys(a).sort(function(x,y){ var px=x.split('/'); var py=y.split('/'); return new Date(py[2],py[1]-1,py[0]) - new Date(px[2],px[1]-1,px[0]); }).slice(0,15);
+    box.innerHTML='<div style="font-size:13px;margin-bottom:6px">📅 اختار اليوم - اخر 15 يوم:</div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">'+days.map(function(d){ return '<button onclick="NEXT_archivePickDayV38(\''+d+'\')" style="padding:8px 12px;background:'+(window.ARCH_DAY===d?'#f59e0b':'#334155')+';color:#fff;border:0;border-radius:999px;cursor:pointer;font-size:12px">'+d+' ('+a[d].length+')</button>'; }).join('')+'</div>'
+    +'<select onchange="NEXT_archivePickDayV38(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#0f172a;color:#fff;border:1px solid #475569"><option>اختار من القايمة...</option>'+days.map(function(d){ return '<option value="'+d+'">'+d+' - '+a[d].length+' مندوب</option>'; }).join('')+'</select>';
+  };
+  window.NEXT_archivePickDayV38=function(d){
+    window.ARCH_DAY=d;
+    var parts=d.split('/'); var iso=parts[2]+'-'+parts[1].padStart(2,'0')+'-'+parts[0].padStart(2,'0');
+    var dp=document.getElementById('archiveDatePick'); if(dp) dp.value=iso;
+    renderDayOptions(); if(window.renderArchiveList) renderArchiveListV38();
+  };
+  // Override list to use ARCH_DAY + M parsing
+  window.renderArchiveListV38=function(){
+    var el=document.getElementById('archiveRepsList'); if(!el) return;
+    var a=getArchive(); var key=window.ARCH_DAY || Object.keys(a).sort().pop() || '19/12/2026';
+    var list=a[key]||[];
+    if(!list.length){ el.innerHTML='<div style="text-align:center;color:#94a3b8;padding:16px">مفيش بيانات ليوم '+key+'<br>دوس بناء من الشيت الاول</div>'; return; }
+    el.innerHTML='<div style="font-size:13px;color:#22c55e;margin-bottom:8px">📅 يوم '+key+' - عدد المناديب: '+list.length+' - كل واحد مكتوب في عمود M زي خليل19</div>'
+    +list.map(function(r){ return '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 6px;border-bottom:1px solid #1e293b"><span><input type="checkbox" class="archCheck" data-name="'+r.name+'" data-m="'+(r.mRaw||r.name+r.day)+'" checked style="margin-left:8px"> <b>'+r.name+'</b> <small style="color:#94a3b8">- عمود M: '+(r.mRaw||r.name+r.day)+' - عمود X: '+(r.xDate||key)+'</small></span><button onclick="NEXT_archiveRestoreOne(\''+r.name+'\',\''+(r.mRaw||'')+'\')" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">↺ استرجاع</button></div>'; }).join('');
+  };
+  window.NEXT_archiveRestoreOne=function(name,mRaw){
+    localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY||'19/12/2026', reps:[{name:name,mRaw:mRaw}], toSheet:'1/12/2026'}));
+    alert('✅ تم استرجاع '+name+' ('+mRaw+') للشيت الحالي');
+  };
+  // Patch modal to add build button + day options
+  setTimeout(function(){
+    var modal=document.getElementById('archiveRestoreModal');
+    if(modal){
+      if(!document.getElementById('archiveDayOptions')){
+        var box=document.createElement('div'); box.id='archiveDayOptions'; box.style.cssText='margin:10px 0';
+        var ref=modal.querySelector('div'); if(ref) ref.insertBefore(box, ref.children[2]);
+      }
+      if(!document.getElementById('buildFromSheetBtn')){
+        var b=document.createElement('button'); b.id='buildFromSheetBtn'; b.textContent='🔨 بناء الذاكرة من عمود M + X في الشيت';
+        b.style.cssText='width:100%;padding:12px;background:#0ea5e9;color:#fff;border:0;border-radius:12px;font-weight:900;cursor:pointer;margin-bottom:8px';
+        b.onclick=function(){ window.NEXT_archiveBuildFromSheet(); };
+        var ref2=modal.querySelector('div'); if(ref2) ref2.insertBefore(b, ref2.children[2]);
+      }
+      window.ARCH_DAY='19/12/2026'; renderDayOptions(); renderArchiveListV38();
+      // override old render
+      window.renderArchiveList=renderArchiveListV38;
+    }
+  },1000);
+})();
+</script>
+<script>
+// V39 - BARCODE AUTO MEMORY + CLEAN DAY OPTIONS - ENGLISH COMMENTS ONLY
+(function(){
+  function getMem(){ try{ return JSON.parse(localStorage.getItem('amiaBarcodeMemory')||'{}'); }catch(e){ return {}; } }
+  function saveMem(m){ localStorage.setItem('amiaBarcodeMemory',JSON.stringify(m)); }
+  function parseM(val){
+    if(!val) return null;
+    var s=String(val).trim();
+    // remove barcode numbers / extra chars, keep only name + day at end
+    // example: "خليل19" -> name خليل, day 19
+    // example: "حبيبة 3434" -> ignore, barcode not rep
+    if(s.length<3) return null;
+    var m=s.match(/^([\u0600-\u06FFa-zA-Z\s]+?)[\s\-_]*(\d{1,2})$/);
+    if(!m) return null;
+    var name=m[1].trim(); if(name.length<2) return null;
+    return {name:name, day:parseInt(m[2]), raw:s};
+  }
+  // 1) WATCH COL M EVERY 2 SECONDS - SAVE EVERY BARCODE SCAN INSTANTLY
+  function watchBarcode(){
+    var rows=document.querySelectorAll('table tr');
+    var mem=getMem(); var changed=false;
+    rows.forEach(function(tr){
+      var cells=tr.querySelectorAll('td');
+      if(cells.length<13) return;
+      var mVal=cells[12] ? cells[12].innerText.trim() : '';
+      var xVal=cells[23] ? cells[23].innerText.trim() : '';
+      var p=parseM(mVal); if(!p) return;
+      var fullDate='';
+      if(xVal){ var dm=xVal.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/); if(dm) fullDate=dm[1]+'/'+dm[2]+'/'+dm[3]; }
+      if(!fullDate) fullDate=p.day+'/12/2026';
+      if(!mem[fullDate]) mem[fullDate]=[];
+      if(!mem[fullDate].find(function(x){ return x.name===p.name; })){
+        mem[fullDate].push({name:p.name, day:p.day, mRaw:p.raw, xDate:fullDate, orders:1, savedAt:new Date().toISOString(), from:'barcode'});
+        changed=true;
+      } else {
+        var ex=mem[fullDate].find(function(x){ return x.name===p.name; }); ex.orders=(ex.orders||1)+1; changed=true;
+      }
+    });
+    if(changed){ saveMem(mem); }
+  }
+  setInterval(watchBarcode, 2000);
+  // 2) ALSO HOOK BARCODE INPUT DIRECTLY
+  document.addEventListener('input', function(e){
+    var t=e.target; if(!t) return;
+    if(t.id && (t.id.toLowerCase().includes('barcode')||t.id.toLowerCase().includes('scan')||t.id.toLowerCase().includes('camera'))){
+      setTimeout(watchBarcode, 500);
+    }
+  });
+  // 3) REBUILD MODAL CLEAN - DAY OPTIONS ALWAYS ON TOP
+  window.openArchiveRestore=function(){
+    var old=document.getElementById('archiveRestoreModal'); if(old) old.remove();
+    var m=document.createElement('div'); m.id='archiveRestoreModal';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px';
+    m.innerHTML='<div style="background:#0f172a;color:#fff;padding:18px;border-radius:20px;width:500px;max-width:96%;direction:rtl;text-align:right;max-height:92vh;overflow:auto">'
+    +'<h3 style="margin:0;text-align:center">📂 ذاكرة المناديب - 15 يوم</h3><p style="color:#94a3b8;font-size:12px;text-align:center">كل مسحة باركود بتتحفظ هنا فورا في عمود M - لو اتمسح او اتلخبط ارجع له هنا</p>'
+    +'<div id="dayChips" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;justify-content:center"></div>'
+    +'<div style="display:flex;gap:8px"><input id="archiveDatePick2" type="date" style="flex:1;padding:10px;border-radius:10px;background:#1e293b;color:#fff;border:1px solid #475569"><select id="archiveDaySelect" style="flex:1;padding:10px;border-radius:10px;background:#1e293b;color:#fff;border:1px solid #475569"><option>اختار اليوم...</option></select></div>'
+    +'<div style="display:flex;gap:8px;margin:12px 0"><button onclick="NEXT_saveNow()" style="flex:1;padding:11px;background:#f59e0b;border:0;border-radius:12px;font-weight:900;cursor:pointer">💾 حفظ ذاكرة اليوم</button><button onclick="NEXT_restoreAllV39()" style="flex:1;padding:11px;background:#22c55e;color:#fff;border:0;border-radius:12px;font-weight:900;cursor:pointer">⚡ استرجاع الكل</button></div>'
+    +'<div id="archiveRepsListV39" style="background:#1e293b;border-radius:12px;padding:10px;min-height:140px"></div>'
+    +'<button onclick="document.getElementById(\'archiveRestoreModal\').style.display=\'none\'" style="width:100%;padding:11px;margin-top:10px;background:#334155;color:#fff;border:0;border-radius:12px;cursor:pointer">اقفال</button></div>';
+    m.onclick=function(e){ if(e.target===m) m.style.display='none'; };
+    document.body.appendChild(m);
+    window.ARCH_DAY_V39='19/12/2026';
+    var dp=document.getElementById('archiveDatePick2'); if(dp){ dp.value='2026-12-19'; dp.onchange=function(){ var p=dp.value.split('-'); if(p.length===3){ window.ARCH_DAY_V39=parseInt(p[2])+'/'+parseInt(p[1])+'/'+p[0]; renderV39(); } }; }
+    var sel=document.getElementById('archiveDaySelect'); if(sel){ sel.onchange=function(){ if(sel.value && sel.value!=='اختار اليوم...'){ window.ARCH_DAY_V39=sel.value; renderV39(); } }; }
+    renderV39();
+  };
+  window.renderV39=function(){
+    var mem=getMem();
+    var chips=document.getElementById('dayChips'); if(chips){
+      var days=Object.keys(mem).sort(function(a,b){ var pa=a.split('/'); var pb=b.split('/'); return new Date(pb[2],pb[1]-1,pb[0])-new Date(pa[2],pa[1]-1,pa[0]); }).slice(0,15);
+      if(!days.length) days=['19/12/2026'];
+      chips.innerHTML=days.map(function(d){ return '<button onclick="ARCH_DAY_V39=\''+d+'\';renderV39()" style="padding:8px 14px;background:'+(window.ARCH_DAY_V39===d?'#f59e0b':'#334155')+';color:'+(window.ARCH_DAY_V39===d?'#000':'#fff')+';border:0;border-radius:999px;cursor:pointer;font-weight:900">'+d+' ('+(mem[d]?mem[d].length:0)+')</button>'; }).join('');
+      var sel=document.getElementById('archiveDaySelect'); if(sel){ sel.innerHTML='<option>اختار اليوم...</option>'+days.map(function(d){ return '<option value="'+d+'">'+d+' - '+(mem[d]?mem[d].length:0)+' مندوب</option>'; }).join(''); }
+    }
+    var el=document.getElementById('archiveRepsListV39'); if(!el) return;
+    var key=window.ARCH_DAY_V39||'19/12/2026'; var list=getMem()[key]||[];
+    if(!list.length){ el.innerHTML='<div style="text-align:center;color:#94a3b8;padding:20px">مفيش بيانات ليوم '+key+'<br><small>افتح الشيت وخلي كاميرا الباركود تسجل، او دوس حفظ ذاكرة اليوم</small></div>'; return; }
+    el.innerHTML='<div style="font-size:13px;color:#22c55e;margin-bottom:8px">📅 يوم '+key+' - '+list.length+' مندوب - محفوظ من عمود M (باركود)</div>'+list.map(function(r){ return '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 6px;border-bottom:1px solid #0f172a"><span><input type="checkbox" class="v39Check" data-name="'+r.name+'" checked style="margin-left:8px"> <b>'+r.name+'</b> <small style="color:#94a3b8">- '+r.mRaw+' - عمود X: '+r.xDate+'</small></span><button onclick="NEXT_restoreOneV39(\''+r.name+'\')" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">استرجاع</button></div>'; }).join('');
+  };
+  window.NEXT_saveNow=function(){ watchBarcode(); alert('✅ اتحفظت ذاكرة اليوم من عمود M. افتح يوم من الازرار فوق وهتلاقي المناديب.'); renderV39(); };
+  window.NEXT_restoreOneV39=function(name){ localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:[name], toSheet:'1/12/2026'})); alert('✅ تم استرجاع '+name+' للشيت'); };
+  window.NEXT_restoreAllV39=function(){ var n=[]; document.querySelectorAll('.v39Check:checked').forEach(function(c){ n.push(c.getAttribute('data-name')); }); if(!n.length) return alert('اختار مندوب واحد على الاقل'); localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:n, toSheet:'1/12/2026'})); alert('✅ تم استرجاع '+n.length+' مندوب ليوم '+window.ARCH_DAY_V39+' للشيت الحالي'); };
+  // re-add button if missing
+  setTimeout(function(){ var g=document.getElementById('luxGrid'); if(g && !document.getElementById('archiveRestoreGridBtnV39')){ var b=document.createElement('button'); b.id='archiveRestoreGridBtnV39'; b.style.cssText='background:linear-gradient(135deg,#0ea5e9,#2563eb);border:0;border-radius:22px;padding:20px 10px;color:#fff;cursor:pointer;font-weight:900'; b.innerHTML='<div style="font-size:46px">📂</div><div style="margin-top:10px">ذاكرة المناديب</div><div style="font-size:12px;opacity:.9">حفظ تلقائي من الباركود</div>'; b.onclick=function(){ openArchiveRestore(); }; g.appendChild(b); } },1200);
+})();
+</script>
+<script>
+// V40 - NO ARABIC CHARS IN CODE - FIX ANSI NOTEPAD BUG
+(function(){
+  function getMem(){ try{ return JSON.parse(localStorage.getItem('amiaBarcodeMemory')||'{}'); }catch(e){ return {}; } }
+  function saveMem(m){ localStorage.setItem('amiaBarcodeMemory',JSON.stringify(m)); }
+  function parseM(val){
+    if(!val) return null;
+    var s=String(val).trim();
+    if(s.length<3) return null;
+    // last 1-2 digits = day, rest = name - no Arabic regex, works in ANSI
+    var m=s.match(/^(.+?)[\s\-_]*(\d{1,2})$/);
+    if(!m) return null;
+    var name=m[1].trim(); if(name.length<2) return null;
+    // skip barcode numbers: if name is only digits, skip
+    if(/^\d+$/.test(name)) return null;
+    return {name:name, day:parseInt(m[2]), raw:s};
+  }
+  function watchBarcode(){
+    var rows=document.querySelectorAll('table tr');
+    var mem=getMem(); var changed=false;
+    rows.forEach(function(tr){
+      var cells=tr.querySelectorAll('td');
+      if(cells.length<13) return;
+      var mVal=cells[12] ? cells[12].innerText.trim() : '';
+      var xVal=cells[23] ? cells[23].innerText.trim() : '';
+      var p=parseM(mVal); if(!p) return;
+      var fullDate='';
+      if(xVal){ var dm=xVal.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/); if(dm) fullDate=dm[1]+'/'+dm[2]+'/'+dm[3]; }
+      if(!fullDate) fullDate=p.day+'/12/2026';
+      if(!mem[fullDate]) mem[fullDate]=[];
+      if(!mem[fullDate].find(function(x){ return x.name===p.name; })){
+        mem[fullDate].push({name:p.name, day:p.day, mRaw:p.raw, xDate:fullDate, orders:1});
+        changed=true;
+      } else {
+        var ex=mem[fullDate].find(function(x){ return x.name===p.name; }); ex.orders=(ex.orders||1)+1; changed=true;
+      }
+    });
+    if(changed) saveMem(mem);
+  }
+  setInterval(watchBarcode, 2000);
+  window.openArchiveRestore=function(){
+    var old=document.getElementById('archiveRestoreModal'); if(old) old.remove();
+    var m=document.createElement('div'); m.id='archiveRestoreModal';
+    m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px';
+    // UI text uses English + numbers only, to survive ANSI save. Day chips on top.
+    m.innerHTML='<div style="background:#0f172a;color:#fff;padding:18px;border-radius:20px;width:500px;max-width:96%;direction:rtl;text-align:right;max-height:92vh;overflow:auto">'
+    +'<h3 style="margin:0;text-align:center">Memory - 15 Days</h3><p style="color:#94a3b8;font-size:12px;text-align:center">Every barcode scan in Col M is saved here automatically</p>'
+    +'<div id="dayChips" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;justify-content:center"></div>'
+    +'<div style="display:flex;gap:8px"><input id="archiveDatePick2" type="date" style="flex:1;padding:10px;border-radius:10px;background:#1e293b;color:#fff;border:1px solid #475569"><select id="archiveDaySelect" style="flex:1;padding:10px;border-radius:10px;background:#1e293b;color:#fff;border:1px solid #475569"><option>Choose Day...</option></select></div>'
+    +'<div style="display:flex;gap:8px;margin:12px 0"><button onclick="NEXT_saveNow()" style="flex:1;padding:11px;background:#f59e0b;border:0;border-radius:12px;font-weight:900;cursor:pointer">Save Today Memory</button><button onclick="NEXT_restoreAllV39()" style="flex:1;padding:11px;background:#22c55e;color:#fff;border:0;border-radius:12px;font-weight:900;cursor:pointer">Restore All</button></div>'
+    +'<div id="archiveRepsListV39" style="background:#1e293b;border-radius:12px;padding:10px;min-height:140px"></div>'
+    +'<button onclick="document.getElementById(\'archiveRestoreModal\').style.display=\'none\'" style="width:100%;padding:11px;margin-top:10px;background:#334155;color:#fff;border:0;border-radius:12px;cursor:pointer">Close</button></div>';
+    m.onclick=function(e){ if(e.target===m) m.style.display='none'; };
+    document.body.appendChild(m);
+    window.ARCH_DAY_V39='19/12/2026';
+    var dp=document.getElementById('archiveDatePick2'); if(dp){ dp.value='2026-12-19'; dp.onchange=function(){ var p=dp.value.split('-'); if(p.length===3){ window.ARCH_DAY_V39=parseInt(p[2])+'/'+parseInt(p[1])+'/'+p[0]; renderV39(); } }; }
+    var sel=document.getElementById('archiveDaySelect'); if(sel){ sel.onchange=function(){ if(sel.value && sel.value!=='Choose Day...'){ window.ARCH_DAY_V39=sel.value; renderV39(); } }; }
+    renderV39();
+  };
+  window.renderV39=function(){
+    var mem=getMem();
+    var chips=document.getElementById('dayChips'); if(chips){
+      var days=Object.keys(mem).sort(function(a,b){ var pa=a.split('/'); var pb=b.split('/'); return new Date(pb[2],pb[1]-1,pb[0])-new Date(pa[2],pa[1]-1,pa[0]); }).slice(0,15);
+      if(!days.length) days=['19/12/2026'];
+      chips.innerHTML=days.map(function(d){ return '<button onclick="ARCH_DAY_V39=\''+d+'\';renderV39()" style="padding:8px 14px;background:'+(window.ARCH_DAY_V39===d?'#f59e0b':'#334155')+';color:'+(window.ARCH_DAY_V39===d?'#000':'#fff')+';border:0;border-radius:999px;cursor:pointer;font-weight:900">'+d+' ('+(mem[d]?mem[d].length:0)+')</button>'; }).join('');
+      var sel=document.getElementById('archiveDaySelect'); if(sel){ sel.innerHTML='<option>Choose Day...</option>'+days.map(function(d){ return '<option value="'+d+'">'+d+' - '+(mem[d]?mem[d].length:0)+'</option>'; }).join(''); }
+    }
+    var el=document.getElementById('archiveRepsListV39'); if(!el) return;
+    var key=window.ARCH_DAY_V39||'19/12/2026'; var list=getMem()[key]||[];
+    if(!list.length){ el.innerHTML='<div style="text-align:center;color:#94a3b8;padding:20px">No data for '+key+'<br>Open sheet and scan with barcode, then Save Today Memory</div>'; return; }
+    el.innerHTML='<div style="font-size:13px;color:#22c55e;margin-bottom:8px">Day '+key+' - '+list.length+' reps - from Col M</div>'+list.map(function(r){ return '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 6px;border-bottom:1px solid #0f172a"><span><input type="checkbox" class="v39Check" data-name="'+r.name+'" checked style="margin-left:8px"> <b>'+r.name+'</b> <small style="color:#94a3b8">- '+r.mRaw+' - X: '+r.xDate+'</small></span><button onclick="NEXT_restoreOneV39(\''+r.name+'\')" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">Restore</button></div>'; }).join('');
+  };
+  window.NEXT_saveNow=function(){ watchBarcode(); alert('Saved today memory from Col M'); renderV39(); };
+  window.NEXT_restoreOneV39=function(name){ localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:[name], toSheet:'1/12/2026'})); alert('Restored '+name); };
+  window.NEXT_restoreAllV39=function(){ var n=[]; document.querySelectorAll('.v39Check:checked').forEach(function(c){ n.push(c.getAttribute('data-name')); }); if(!n.length) return alert('Select at least one'); localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:n, toSheet:'1/12/2026'})); alert('Restored '+n.length+' reps for '+window.ARCH_DAY_V39); };
+})();
+</script>
 </body>
 </html>
