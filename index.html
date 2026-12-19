@@ -3088,5 +3088,65 @@ console.log('V27 pending + month sheet loaded');
   window.NEXT_restoreAllV39=function(){ var n=[]; document.querySelectorAll('.v39Check:checked').forEach(function(c){ n.push(c.getAttribute('data-name')); }); if(!n.length) return alert('Select at least one'); localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:n, toSheet:'1/12/2026'})); alert('Restored '+n.length+' reps for '+window.ARCH_DAY_V39); };
 })();
 </script>
+  <script>
+// V41 - FIX 2 ROBOTS + RESTORE ARABIC SPEECH + KEEP GIT IMAGE
+(function(){
+  // 1) Remove duplicate robots - keep only one
+  function fixRobots(){
+    var all=document.querySelectorAll('#robotFabWrap, .robot-fab, [id*="robot"]');
+    // Keep first one, remove rest that look like robots
+    var fabs=document.querySelectorAll('#robotFabWrap');
+    if(fabs.length>1){ for(var i=1;i<fabs.length;i++){ fabs[i].remove(); } }
+    // Remove floating blue circles that are duplicates
+    var floats=document.querySelectorAll('div[style*="position:fixed"][style*="bottom"]');
+    floats.forEach(function(el){
+      if(el.innerHTML && el.innerHTML.includes('robot') && el.id!=='robotFabWrap'){
+        // if there are 2 robots visible, hide this one
+        if(document.querySelectorAll('#robotFabWrap').length>=1) el.style.display='none';
+      }
+    });
+  }
+  // 2) Restore robot image from GIT / localStorage - keep your shape
+  function restoreRobot(){
+    var saved=null;
+    try{ saved=localStorage.getItem('amial_robot_img'); }catch(e){}
+    var fab=document.getElementById('robotFabWrap');
+    if(!fab) return;
+    if(saved){
+      fab.innerHTML='<img src="'+saved+'" class="robot-img" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
+    } else {
+      // Your GIT image - replace URL below if you have another one
+      var gitImg='https://amilexprees-glitch.github.io/amial-rep-app/robot.png';
+      fab.innerHTML='<img src="'+gitImg+'" onerror="this.src=\'\'" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
+    }
+    // Make sure only one fab is visible
+    fab.style.cssText='position:fixed;bottom:18px;right:18px;width:72px;height:72px;border-radius:50%;background:#0ea5e9;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:99999;box-shadow:0 8px 24px rgba(0,0,0,.4);overflow:hidden';
+  }
+  // 3) Restore Arabic speech - without Arabic chars in code that break ANSI
+  window.speakText=function(text){
+    try{
+      if(!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang='ar-EG'; // Arabic Egypt
+      u.rate=1; u.pitch=1;
+      // Try to find Arabic voice
+      var voices=window.speechSynthesis.getVoices();
+      var ar=voices.find(function(v){ return v.lang && (v.lang.indexOf('ar')===0); });
+      if(ar) u.voice=ar;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  };
+  // Also fix old speak function if it uses en
+  if(window.speak) { var oldSpeak=window.speak; window.speak=function(t){ window.speakText(t); }; }
+  // 4) Run fix now + every 2 sec until stable, then stop
+  var tries=0;
+  var iv=setInterval(function(){
+    fixRobots(); restoreRobot(); tries++;
+    if(tries>10) clearInterval(iv);
+  },800);
+  setTimeout(function(){ fixRobots(); restoreRobot(); },1500);
+})();
+</script>
 </body>
 </html>
