@@ -2188,7 +2188,7 @@ console.log('V27 pending + month sheet loaded');
 <script>
 // V28+V29+V30 FINAL - ENGLISH COMMENTS ONLY
 (function(){
-  var DEFAULT_USERS=[{email:"mohamed.mustafa433@gmail.com",pass:"1234",role:"admin"}];
+  var DEFAULT_USERS=[{email:"mohamed.mustafa433@gmail.com",pass:"1234",role:"admin"}];[{email:"AMILEXPREES@gmail.com",pass:"1234",role:"admin"}];
   function getUsers(){ try{ var s=localStorage.getItem('amiaAllowedUsers'); if(s) return JSON.parse(s); }catch(e){} localStorage.setItem('amiaAllowedUsers',JSON.stringify(DEFAULT_USERS)); return DEFAULT_USERS; }
   function saveUsers(l){ localStorage.setItem('amiaAllowedUsers',JSON.stringify(l)); }
   window.currentSheet="1/12/2026";
