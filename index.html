@@ -3258,5 +3258,18 @@ console.log('V27 pending + month sheet loaded');
   window.speak = window.speakText;
 })();
 </script>
+  <script>
+// V44 - MOVE SCAN BUTTON AWAY FROM ROBOT - NO CONSOLE NEEDED
+setTimeout(function(){
+  var fab=document.getElementById('robotFabWrap');
+  if(fab) fab.style.bottom='18px';
+  // Move scan button up so it does not overlap robot
+  document.querySelectorAll('button').forEach(function(b){
+    if(b.textContent && b.textContent.indexOf('المسح')!==-1){
+      b.style.marginBottom='80px';
+    }
+  });
+},1000);
+</script>
 </body>
 </html>
