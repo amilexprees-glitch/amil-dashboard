@@ -2377,15 +2377,6 @@ console.log('V27 pending + month sheet loaded');
 })();
 </script>
 <script>
-// FORCE HOME - FIX CACHE / LATE LOAD
-setTimeout(function(){
-  if(window.openSettings) openSettings();
-  var m=document.getElementById('settingsModal'); if(m) m.style.display='none';
-  var home=document.getElementById('home'); if(home){ home.style.display='block'; }
-  location.reload(true);
-},100);
-</script>
-<script>
 // V32 - FORCE PERFECT HOME - ENGLISH COMMENTS ONLY
 (function(){
   var style=document.createElement('style');
