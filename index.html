@@ -3210,5 +3210,53 @@ console.log('V27 pending + month sheet loaded');
   // Do not block other images, only robot.png is now unused
 })();
 </script>
+  <script>
+// V43 - KILLER - MUST BE IN HEAD - BLOCKS 2ND ROBOT BEFORE IT IS CREATED
+(function(){
+  window.__robotCount = 0;
+  var _append = Element.prototype.appendChild;
+  Element.prototype.appendChild = function(child){
+    try{
+      if(child && child.id === 'robotFabWrap'){
+        window.__robotCount++;
+        if(window.__robotCount > 1){
+          return child; // block 2nd robot, do not add it
+        }
+      }
+      // block any element that looks like a 2nd robot
+      if(child && child.innerHTML && child.innerHTML.indexOf('robotFabWrap') !== -1 && window.__robotCount >= 1){
+        return child;
+      }
+    }catch(e){}
+    return _append.call(this, child);
+  };
+  // Also block 2nd robot from innerHTML
+  setInterval(function(){
+    var fabs = document.querySelectorAll('#robotFabWrap');
+    for(var i=1;i<fabs.length;i++){ fabs[i].remove(); }
+    // keep only first robot, force emoji, no GitHub image
+    if(fabs.length > 0){
+      var f = fabs[0];
+      if(f.innerHTML.indexOf('robot.png') !== -1){
+        f.innerHTML = '<div style="font-size:38px">🤖</div>';
+      }
+      try{ localStorage.removeItem('amial_robot_img'); }catch(e){}
+    }
+  }, 500);
+  // Force Arabic speech early
+  window.speakText = function(text){
+    try{
+      if(!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ar-EG'; u.rate = 1;
+      var vs = window.speechSynthesis.getVoices();
+      for(var i=0;i<vs.length;i++){ if(vs[i].lang && vs[i].lang.indexOf('ar')===0){ u.voice = vs[i]; break; } }
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  };
+  window.speak = window.speakText;
+})();
+</script>
 </body>
 </html>
