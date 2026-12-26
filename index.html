@@ -3088,5 +3088,91 @@ console.log('V27 pending + month sheet loaded');
   window.NEXT_restoreAllV39=function(){ var n=[]; document.querySelectorAll('.v39Check:checked').forEach(function(c){ n.push(c.getAttribute('data-name')); }); if(!n.length) return alert('Select at least one'); localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:n, toSheet:'1/12/2026'})); alert('Restored '+n.length+' reps for '+window.ARCH_DAY_V39); };
 })();
 </script>
+  <script>
+// V51 - أرشيف يحفظ المسجل فعلا + مندوب / شهر / يوم
+(function(){
+  function addBox(){
+    var sec = document.getElementById('archive');
+    if(!sec || document.getElementById('v51Box')) return;
+    var box = document.createElement('div');
+    box.id = 'v51Box';
+    box.style.cssText = 'background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:12px;margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+    box.innerHTML = `
+      <b style="width:100%">💾 حفظ الأرشيف في عمود M - اختار الأول وبعدين دوس حفظ:</b>
+      <select id="v51Type" style="padding:9px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155">
+        <option value="recorded">✅ اللي اتسجل فعلاً</option>
+        <option value="notFound">❌ اللي مش موجود</option>
+        <option value="all">الكل</option>
+      </select>
+      <select id="v51Rep" style="padding:9px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155"><option value="">كل المناديب</option></select>
+      <select id="v51Month" style="padding:9px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155">
+        <option value="">كل الشهور</option>
+        <option value="/01/">يناير</option><option value="/02/">فبراير</option>
+        <option value="/03/">مارس</option><option value="/04/">أبريل</option>
+        <option value="/05/">مايو</option><option value="/06/">يونيو</option>
+        <option value="/07/">يوليو</option><option value="/08/">أغسطس</option>
+        <option value="/09/">سبتمبر</option><option value="/10/">أكتوبر</option>
+        <option value="/11/">نوفمبر</option><option value="/12/">ديسمبر</option>
+      </select>
+      <input type="date" id="v51Day" style="padding:8px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155">
+      <button onclick="V51_save()" style="padding:10px 14px;border:0;border-radius:10px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer">💾 حفظ المختار في M</button>
+      <span id="v51Count" style="color:#94a3b8;font-size:13px"></span>
+    `;
+    var firstBtn = sec.querySelector('button');
+    if(firstBtn) firstBtn.parentNode.insertBefore(box, firstBtn);
+    else sec.prepend(box);
+    fillReps();
+  }
+  function fillReps(){
+    var sel = document.getElementById('v51Rep'); if(!sel) return;
+    var reps = {};
+    (window.archiveData||[]).forEach(function(a){ if(a.rep) reps[a.rep]=1; });
+    sel.innerHTML = '<option value="">كل المناديب</option>' + Object.keys(reps).map(function(r){ return '<option>'+r+'</option>'; }).join('');
+    updateCount();
+  }
+  function getFiltered(){
+    var list = [...(window.archiveData||[])];
+    var type = document.getElementById('v51Type').value;
+    var rep = document.getElementById('v51Rep').value;
+    var month = document.getElementById('v51Month').value;
+    var day = document.getElementById('v51Day').value;
+    if(type==='recorded') list = list.filter(function(a){ return !a.notFound; });
+    if(type==='notFound') list = list.filter(function(a){ return a.notFound; });
+    if(rep) list = list.filter(function(a){ return a.rep===rep; });
+    if(month) list = list.filter(function(a){ return (a.date||'').indexOf(month)!==-1; });
+    if(day){
+      var p = day.split('-'); var d2 = p[2]+'/'+p[1]+'/'+p[0];
+      list = list.filter(function(a){ return (a.date||'')===d2; });
+    }
+    return list;
+  }
+  function updateCount(){
+    var c = document.getElementById('v51Count'); if(c) c.textContent = 'هيتحفظ: ' + getFiltered().length + ' بوليصة';
+  }
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.id && e.target.id.indexOf('v51')===0) updateCount();
+  });
+  window.V51_save = async function(){
+    var toSave = getFiltered();
+    if(!toSave.length) return alert('مفيش حاجة بالفلتر ده - جرب تغير المندوب أو اليوم أو اختار الكل');
+    if(!confirm('هتحفظ '+toSave.length+' بوليصة في عمود M؟')) return;
+    var done=0, failed=0;
+    for(var a of toSave){
+      try{
+        await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
+        window.archiveData = window.archiveData.filter(function(x){ return x.id!==a.id; });
+        if(window.V19_dbDelete) await window.V19_dbDelete(a.id);
+        done++;
+      }catch(e){ failed++; }
+      await new Promise(function(r){ setTimeout(r,300); });
+    }
+    if(window.updateArchiveCounts) window.updateArchiveCounts();
+    if(window.renderArchive) window.renderArchive();
+    fillReps();
+    alert('✅ اتحفظ '+done+' في M - فشل '+failed);
+  };
+  setTimeout(addBox, 1000);
+})();
+</script>
 </body>
 </html>
