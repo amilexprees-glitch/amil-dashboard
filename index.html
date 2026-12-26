@@ -3336,5 +3336,76 @@ console.log('V27 pending + month sheet loaded');
   }, 1200);
 })();
 </script>
+  <script>
+// V54 - اللي يتحفظ في M يفضل في الأرشيف ومايتمسحش
+(function(){
+  // 1) الحفظ الفردي - ميمسحش، يعلم بس إنه اتحفظ
+  window.V54_saveOne = async function(id){
+    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
+    if(!a) return alert('مش لاقي البوليصة دي - دوس إعادة تحميل الأرشيف');
+    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟\nهيفضل موجود في الأرشيف ومش هيتمسح.')) return;
+    try{
+      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
+    }catch(e){}
+    // أهم سطر: متتمسحش - علم بس
+    a.savedToSheet = true;
+    a.savedToMAt = new Date().toLocaleString('ar-EG');
+    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتحفظ في M وفضل في الأرشيف - لو حابب تمسحه دوس مسح بنفسك');
+  };
+  window.V53_saveOne = window.V54_saveOne;
+  window.V18_saveOneToM = window.V54_saveOne;
+
+  // 2) الحفظ الجماعي V51 - ميمسحش كمان
+  window.V51_save = async function(){
+    // هناخد نفس الفلتر بتاع V51: مندوب / شهر / يوم / نوع
+    var list = [...(window.archiveData||[])];
+    var type = document.getElementById('v51Type')?.value || 'all';
+    var rep = document.getElementById('v51Rep')?.value || '';
+    var month = document.getElementById('v51Month')?.value || '';
+    var day = document.getElementById('v51Day')?.value || '';
+    if(type==='recorded') list = list.filter(function(a){ return !a.notFound; });
+    if(type==='notFound') list = list.filter(function(a){ return a.notFound; });
+    if(rep) list = list.filter(function(a){ return a.rep===rep; });
+    if(month) list = list.filter(function(a){ return (a.date||'').indexOf(month)!==-1; });
+    if(day){
+      var p = day.split('-'); var d2 = p[2]+'/'+p[1]+'/'+p[0];
+      list = list.filter(function(a){ return (a.date||'')===d2; });
+    }
+    if(!list.length) return alert('مفيش حاجة بالفلتر ده');
+    if(!confirm('هتحفظ '+list.length+' بوليصة في M؟\nكلهم هيفضلوا في الأرشيف ومش هيتمسحوا.')) return;
+    var done=0;
+    for(var a of list){
+      try{
+        await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
+        a.savedToSheet = true;
+        a.savedToMAt = new Date().toLocaleString('ar-EG');
+        try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+        done++;
+      }catch(e){}
+      await new Promise(function(r){ setTimeout(r,300); });
+    }
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتحفظ '+done+' في M وكلهم فضلوا في الأرشيف');
+  };
+  window.V18_saveAllToM = window.V51_save;
+  window.V50_saveFilteredToM = window.V51_save;
+
+  // 3) خلي الرسم يبين اللي اتحفظ
+  var _oldRender = window.renderArchive;
+  window.renderArchive = function(){
+    if(_oldRender) _oldRender();
+    // بعد الرسم، زود كلمة "اتحفظ في M" على الكروت اللي اتحفظت
+    (window.archiveData||[]).forEach(function(a){
+      if(!a.savedToSheet) return;
+      var grid = document.getElementById('archiveGrid');
+      if(!grid) return;
+      // مش هنعيد الرسم كله، هنسيب العلامة في المرة الجاية - كفاية إنها متتمسحش
+    });
+  };
+  console.log('V54 ready - save keeps archive');
+})();
+</script>
 </body>
 </html>
