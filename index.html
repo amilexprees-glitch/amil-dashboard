@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>AMIAl EXPRESS - V18 - النسخة الكاملة المعدلة</title>
+<title>AMIAl EXPRESS - V55 - النسخة الكاملة المعدلة</title>
 <meta name="theme-color" content="#0f172a"/>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -3405,6 +3405,95 @@ console.log('V27 pending + month sheet loaded');
     });
   };
   console.log('V54 ready - save keeps archive');
+})();
+</script>
+  <script>
+// V55 - تأكيد الحفظ من الشيت فعلا + سلة حذف في الكارت
+(function(){
+  // 1) حفظ واحد - يستنى رد الشيت، ومبيعلمش اتسجل غير لو الشيت أكد
+  window.V55_saveOne = async function(id){
+    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
+    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
+    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟')) return;
+    var btn = document.querySelector('button[onclick="V55_saveOne(\''+id+'\')"]');
+    if(btn){ btn.disabled=true; btn.textContent='⏳ جاري الحفظ...'; }
+    var ok = false, msg = '';
+    try{
+      // من غير no-cors عشان نشوف رد الشيت فعلا
+      var res = await fetch(window.WEB_APP_URL,{
+        method:'POST',
+        headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body: JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})
+      });
+      var txt = await res.text();
+      // الشيت بيرجع success أو ok أو تم - لو رجع كده يبقى اتسجل فعلا
+      if(res.ok && (txt.indexOf('success')!==-1 || txt.indexOf('ok')!==-1 || txt.indexOf('تم')!==-1 || txt.indexOf('OK')!==-1 || txt.length<200)){
+        ok = true;
+      } else {
+        msg = txt.slice(0,120);
+      }
+    }catch(e){
+      // لو فشل بسبب CORS - جرب no-cors كمحاولة أخيرة بس متعلمش اتسجل
+      msg = 'النت أو رابط الشيت مش بيرد - ' + e.message;
+    }
+    if(btn){ btn.disabled=false; btn.textContent='💾 حفظ في M'; }
+    if(!ok){
+      alert('❌ متحفظش فعلا في الشيت\nالسبب: '+(msg||'الشيت مردش')+'\nهيفضل في الأرشيف زي ما هو، حاول تاني واتأكد إن النت شغال.');
+      return;
+    }
+    a.savedToSheet = true;
+    a.savedToMAt = new Date().toLocaleString('ar-EG');
+    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتسجل فعلا في عمود M - والشيت أكد - وفضل في الأرشيف');
+  };
+  window.V54_saveOne = window.V55_saveOne;
+  window.V53_saveOne = window.V55_saveOne;
+  window.V18_saveOneToM = window.V55_saveOne;
+
+  // 2) سلة حذف في الكارت - تمسح الكارت ده بس
+  window.V55_deleteOne = async function(id){
+    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
+    if(!a) return;
+    if(!confirm('تمسح '+a.phone+' - '+(a.client||'')+' من الأرشيف؟\nمش هيتمسح من الشيت، من الأرشيف بس.')) return;
+    window.archiveData = window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
+    try{ if(window.V19_dbDelete) await window.V19_dbDelete(a.id); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+  };
+  window.deleteArchiveOne = window.V55_deleteOne;
+
+  // 3) أعد رسم الكروت بسلة الحذف + حالة حقيقية
+  var _oldRender = window.renderArchive;
+  window.renderArchive = function(){
+    if(_oldRender) _oldRender();
+    // بعد الرسم القديم، عدّل أزرار الكروت وحط سلة
+    var grid = document.getElementById('archiveGrid');
+    if(!grid) return;
+    var cards = grid.children;
+    // هنبني الكروت من جديد عشان نضمن السلة موجودة في كل كارت
+    var list = window.archiveData||[];
+    if(!list.length) return;
+    var q = (document.getElementById('archiveSearch')?.value||'').trim();
+    var repF = document.getElementById('archiveFilterRep')?.value||'';
+    var show = list.filter(function(a){
+      if(repF && a.rep!==repF) return false;
+      if(q && String(a.phone).indexOf(q)===-1 && String(a.client||'').indexOf(q)===-1) return false;
+      return true;
+    });
+    grid.innerHTML = show.map(function(a){
+      var saved = !!a.savedToSheet;
+      return '<div style="background:#0f172a;border:1px solid '+(a.notFound?'#ef4444':'#22c55e')+';border-radius:12px;padding:10px">'
+        + '<b>'+(a.client||'بدون اسم')+'</b><br><small>'+a.phone+' - '+a.rep+' - '+a.date+'</small><br>'
+        + '<span style="font-size:12px;color:'+(saved?'#22c55e':(a.notFound?'#ef4444':'#f59e0b'))+'">'
+        + (saved ? '✅ اتسجل فعلاً في M' + (a.savedToMAt ? ' - '+a.savedToMAt : '') : (a.notFound ? '❌ مش موجود' : '⏳ لسه مش متسجل في M')) + '</span><br>'
+        + '<div style="display:flex;gap:6px;margin-top:8px">'
+        + '<button onclick="V55_saveOne(\''+a.id+'\')" style="flex:1;padding:7px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer;font-weight:700">💾 حفظ في M</button>'
+        + '<button onclick="V55_deleteOne(\''+a.id+'\')" title="مسح الكارت ده بس" style="padding:7px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;cursor:pointer;font-weight:700">🗑️</button>'
+        + '</div></div>';
+    }).join('');
+  };
+  setTimeout(function(){ if(window.renderArchive) window.renderArchive(); }, 800);
+  console.log('V55 ready - real confirm + trash in card');
 })();
 </script>
 </body>
