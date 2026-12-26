@@ -3174,5 +3174,77 @@ console.log('V27 pending + month sheet loaded');
   setTimeout(addBox, 1000);
 })();
 </script>
+  <script>
+// V52 - إصلاح: أي مسح باركود يتحفظ في الأرشيف حتى لو متسجل فعلا
+(function(){
+  // 1) غطي على addToArchive القديمة - متحفظش ترفض المتسجل
+  var oldAdd = window.addToArchive;
+  window.addToArchive = async function(item){
+    if(!item || !item.phone) return;
+    var now = new Date();
+    var last7 = item.last7 || String(item.phone).slice(-7);
+    // متحذفش لو موجود قبل كده بنفس الرقم ونفس اليوم ونفس المندوب - امنع التكرار بس
+    var dup = (window.archiveData||[]).find(function(a){
+      return a.last7===last7 && a.rep===(item.rep||'') && a.dateStr===now.toISOString().slice(0,10);
+    });
+    if(dup) return dup;
+    var rec = {
+      id: Date.now()+"_"+Math.floor(Math.random()*100000),
+      phone: item.phone||"", client: item.client||"", rep: item.rep||"",
+      sheet: item.sheet||window.currentSheet, source: item.source||"كاميرا باركود",
+      price: item.price||"", last7: last7,
+      date: now.toLocaleDateString('ar-EG'), dateStr: now.toISOString().slice(0,10),
+      time: now.toLocaleTimeString('ar-EG'), timestamp: now.getTime(),
+      image: item.image||"", savedToSheet:false,
+      notFound: item.notFound!==undefined ? item.notFound : false
+    };
+    window.archiveData = window.archiveData||[];
+    window.archiveData.unshift(rec);
+    try{ if(window.V19_dbAdd) await window.V19_dbAdd(rec); }catch(e){}
+    try{ if(window.saveArchive) await window.saveArchive(); }catch(e){}
+    if(window.updateArchiveCounts) window.updateArchiveCounts();
+    // مترندرش بالقديمة اللي بتمسح المتسجل - استخدم الجديدة تحت
+    if(window.V52_render) window.V52_render();
+    return rec;
+  };
+
+  // 2) غطي على renderArchive القديمة اللي كانت بتمسح المتسجل
+  window.V52_render = function(){
+    var grid = document.getElementById('archiveGrid');
+    if(!grid) return;
+    if(window.updateArchiveCounts) window.updateArchiveCounts();
+    // متفلترش - اعرض الكل، المسجل والمش موجود
+    var list = window.archiveData||[];
+    if(!list.length){
+      grid.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:30px">لسه مفيش بوالص محفوظة - امسح باركود وهتظهر هنا</div>';
+      return;
+    }
+    grid.innerHTML = list.slice(0,100).map(function(a){
+      return '<div style="background:#0f172a;border:1px solid '+(a.notFound?'#ef4444':'#22c55e')+';border-radius:12px;padding:10px">'
+        + '<b>'+(a.client||'بدون اسم')+'</b><br><small>'+a.phone+' - '+a.rep+' - '+a.date+'</small><br>'
+        + '<span style="color:'+(a.notFound?'#ef4444':'#22c55e')+';font-size:12px">'+(a.notFound?'❌ مش موجود':'✅ اتسجل فعلاً')+'</span><br>'
+        + '<button onclick="V18_saveOneToM(\''+a.id+'\')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer">💾 حفظ في M</button>'
+        + '</div>';
+    }).join('');
+  };
+  // خلي renderArchive الأصلية تنادي الجديدة
+  window.renderArchive = window.V52_render;
+
+  // 3) لما الكاميرا تسجل واحد متسجل فعلا، احفظه في الأرشيف كمان
+  if(window.finishRegisterOne && !window._v52Hooked){
+    window._v52Hooked = true;
+    var oldFinish = window.finishRegisterOne;
+    window.finishRegisterOne = function(row, rep, source, photo){
+      var r = oldFinish(row, rep, source, photo);
+      try{
+        var phone = row && (row.phone || row[3] || '');
+        if(phone) window.addToArchive({phone: String(phone), client: row.client || row[1] || '', rep: rep||'', sheet: window.currentSheet, source: source||'كاميرا باركود', image: photo||'', notFound: false});
+      }catch(e){}
+      return r;
+    };
+  }
+  console.log('V52 ready - barcode will save to archive');
+})();
+</script>
 </body>
 </html>
