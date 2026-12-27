@@ -3572,5 +3572,98 @@ console.log('V27 pending + month sheet loaded');
   console.log('V56 ready');
 })();
 </script>
+  <script>
+// V57 - الأرشيف يحفظ بنفس طريقة OCR: بالصف مش بالرقم
+(function(){
+  // 1) لاقي رقم الصف من بيانات الشيت اللي محملة فعلا
+  function findRowFor(a){
+    // جرب كل الدوال المتاحة للبحث في الشيت
+    try{
+      if(window.getMatchesForLast7){
+        var arr = window.getMatchesForLast7(a.last7 || String(a.phone||'').slice(-7));
+        if(arr && arr.length) return arr[0].row || arr[0].sheetRow || arr[0].Row || null;
+      }
+    }catch(e){}
+    try{
+      if(window.sheetRows){
+        var r = window.sheetRows.find(function(x){ return String(x.phone||x.full||'').indexOf(a.last7)!==-1; });
+        if(r) return r.row || r.sheetRow || null;
+      }
+    }catch(e){}
+    // دور في الجدول نفسه - الصف رقم i+1
+    var rows = document.querySelectorAll('table tr');
+    for(var i=0;i<rows.length;i++){
+      var t = rows[i].innerText||'';
+      if(t.indexOf(String(a.phone||''))!==-1 || (a.last7 && t.indexOf(a.last7)!==-1)) return i+1;
+    }
+    return null;
+  }
+
+  // 2) حفظ واحد من الأرشيف - بنفس طريقة OCR
+  window.V57_saveOne = async function(id){
+    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
+    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
+    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟\nهنحفظ بالصف زي زرار OCR بالظبط.')) return;
+    var row = findRowFor(a);
+    var payload;
+    if(row){
+      // موجود في الشيت - احفظ بالصف زي OCR
+      payload = {action:"assignRepByRow", row: row, repName: a.rep, phone: a.phone, sheetName: window.currentSheet, sheet: window.currentSheet};
+    } else {
+      // مش موجود - ده رقم جديد - احفظه بـ saveToM
+      payload = {action:"saveToM", phone: a.phone, rep: a.rep, sheetName: window.currentSheet, sheet: window.currentSheet, last7: a.last7, client: a.client};
+    }
+    try{
+      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify(payload)});
+    }catch(e){}
+    // علم إنه اتحفظ وفضل في الأرشيف - زي ما طلبت قبل كده
+    a.savedToSheet = true;
+    a.savedToMAt = new Date().toLocaleString('ar-EG');
+    a.sheetRow = row;
+    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتبعت للشيت '+(row ? 'بالصف رقم '+row+' زي OCR' : 'كبوليصة جديدة')+'\nاستنى 5 ثواني ودوس تحديث، هتلاقي عمود M بقى فيه '+a.rep);
+    try{ if(window.forceRefresh) setTimeout(function(){ window.forceRefresh(); }, 2000); }catch(e){}
+  };
+  // خلي كل زراير الأرشيف القديمة تنادي الجديد
+  window.V56_saveOne = window.V57_saveOne;
+  window.V55_saveOne = window.V57_saveOne;
+  window.V54_saveOne = window.V57_saveOne;
+  window.V53_saveOne = window.V57_saveOne;
+  window.V18_saveOneToM = window.V57_saveOne;
+
+  // 3) حفظ الكل من الأرشيف - واحد واحد بالصف زي OCR
+  window.V57_saveAll = async function(){
+    var list = [...(window.archiveData||[])];
+    if(!list.length) return alert('الأرشيف فاضي');
+    if(!confirm('هتحفظ '+list.length+' بوليصة في M بالصف زي OCR؟\nكلهم هيفضلوا في الأرشيف.')) return;
+    for(var a of list){
+      var row = findRowFor(a);
+      var p = row ? {action:"assignRepByRow", row:row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet}
+                  : {action:"saveToM", phone:a.phone, rep:a.rep, sheetName:window.currentSheet, sheet:window.currentSheet, last7:a.last7, client:a.client};
+      try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify(p)}); }catch(e){}
+      a.savedToSheet = true; a.savedToMAt = new Date().toLocaleString('ar-EG'); a.sheetRow = row;
+      try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+      await new Promise(function(r){ setTimeout(r, 300); });
+    }
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتبعت '+list.length+' للشيت بالصف زي OCR - دوس تحديث وهتلاقيهم في عمود M');
+    try{ if(window.forceRefresh) window.forceRefresh(); }catch(e){}
+  };
+  window.V18_saveAllToM = window.V57_saveAll;
+  window.V51_save = window.V57_saveAll;
+  window.V50_saveFilteredToM = window.V57_saveAll;
+
+  // 4) سلة الحذف في الكارت - تفضل زي ما هي
+  window.V55_deleteOne = window.V55_deleteOne || async function(id){
+    if(!confirm('تمسح البوليصة دي من الأرشيف؟')) return;
+    window.archiveData = window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
+    try{ if(window.V19_dbDelete) await window.V19_dbDelete(id); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+  };
+  window.deleteArchiveOne = window.V55_deleteOne;
+  console.log('V57 ready - archive saves by row like OCR');
+})();
+</script>
 </body>
 </html>
