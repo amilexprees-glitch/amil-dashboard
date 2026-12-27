@@ -3665,5 +3665,98 @@ console.log('V27 pending + month sheet loaded');
   console.log('V57 ready - archive saves by row like OCR');
 })();
 </script>
+  <script>
+// V58 - الأرشيف يستخدم نفس رقم الصف بتاع OCR بالظبط - مفيش تخمين من الجدول
+(function(){
+  // هات الصف الصح من نفس مصدر OCR
+  function getRealMatches(a){
+    var last7 = a.last7 || String(a.phone||'').slice(-7);
+    try{
+      if(window.getMatchesForLast7) return window.getMatchesForLast7(last7) || [];
+    }catch(e){}
+    return [];
+  }
+
+  window.V58_saveOne = async function(id){
+    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
+    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
+
+    // 1) مهم جدا: حمل أرقام الشيت الأول - من غيرها رقم الصف هيبقى غلط
+    try{
+      if(window.loadSheetPhones) await window.loadSheetPhones(true);
+    }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 600); });
+
+    var matches = getRealMatches(a);
+
+    // 2) لو مش موجود في الشيت - سجله كجديد
+    if(!matches.length){
+      if(!confirm('الرقم '+a.phone+' مش لاقيه في ورقة '+window.currentSheet+'\nهسجله كبوليصة جديدة في M؟')) return;
+      try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:window.currentSheet, sheet:window.currentSheet, last7:a.last7, client:a.client})}); }catch(e){}
+      a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG');
+      try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+      if(window.renderArchive) window.renderArchive();
+      alert('✅ اتبعت كجديد - استنى ودوس تحديث');
+      return;
+    }
+
+    // 3) لو متكرر - اختار الصف الصح زي الكاميرا، متبعتش أول واحد وخلاص
+    var chosen = matches[0];
+    if(matches.length>1){
+      var txt = matches.map(function(p,i){ return (i+1)+') صف '+p.row+' - '+(p.client||'')+' - '+p.full; }).join('\n');
+      var sel = prompt('الرقم ده متكرر '+matches.length+' مرة - اكتب رقم الاختيار (1 لـ '+matches.length+'):\n'+txt, '1');
+      var idx = parseInt(sel||'1')-1;
+      if(idx<0 || idx>=matches.length) return alert('اختيار غلط');
+      chosen = matches[idx];
+    }
+    if(!confirm('هسجل '+a.rep+' في صف '+chosen.row+' - عميل '+(chosen.client||'')+' ؟\nده نفس الصف اللي OCR كان هيسجله.')) return;
+
+    // 4) ابعت بنفس صيغة OCR بالظبط
+    try{
+      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:chosen.row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet})});
+    }catch(e){}
+    a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG'); a.sheetRow=chosen.row;
+    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتبعت للشيت - صف '+chosen.row+' - عميل '+(chosen.client||'')+'\nاستنى 5 ثواني ودوس تحديث، وهتلاقي عمود M في الصف ده فيه '+a.rep);
+    try{ if(window.forceRefresh) setTimeout(function(){ window.forceRefresh(); }, 3000); }catch(e){}
+  };
+  // خلي كل الزراير القديمة تنادي الجديد
+  window.V57_saveOne = window.V58_saveOne;
+  window.V56_saveOne = window.V58_saveOne;
+  window.V55_saveOne = window.V58_saveOne;
+  window.V18_saveOneToM = window.V58_saveOne;
+
+  // حفظ الكل - بنفس الطريقة، واحد واحد بالصف الصح
+  window.V58_saveAll = async function(){
+    var list = [...(window.archiveData||[])];
+    if(!list.length) return alert('الأرشيف فاضي');
+    try{ if(window.loadSheetPhones) await window.loadSheetPhones(true); }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 600); });
+    if(!confirm('هحفظ '+list.length+' بوليصة بالصف الصح زي OCR؟')) return;
+    for(var a of list){
+      var m = getRealMatches(a);
+      if(m.length===1){
+        try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:m[0].row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet})}); }catch(e){}
+        a.sheetRow=m[0].row;
+      } else if(!m.length){
+        try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:window.currentSheet, sheet:window.currentSheet, last7:a.last7, client:a.client})}); }catch(e){}
+      } else {
+        // متكرر - سيبه ومتسجلوش غلط
+        continue;
+      }
+      a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG');
+      try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+      await new Promise(function(r){ setTimeout(r, 300); });
+    }
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتبعت الكل بالصف الصح - المتكرر سيبته عشان تختار صفه بنفسك من الزرار الفردي');
+    try{ if(window.forceRefresh) window.forceRefresh(); }catch(e){}
+  };
+  window.V18_saveAllToM = window.V58_saveAll;
+  window.V51_save = window.V58_saveAll;
+  console.log('V58 ready - same row as OCR');
+})();
+</script>
 </body>
 </html>
