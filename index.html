@@ -3496,5 +3496,81 @@ console.log('V27 pending + month sheet loaded');
   console.log('V55 ready - real confirm + trash in card');
 })();
 </script>
+  <script>
+// V56 - حفظ في M بـ no-cors + تأكيد من الجدول نفسه
+(function(){
+  function findRowInTable(phone, last7){
+    var rows = document.querySelectorAll('table tr');
+    for(var i=0;i<rows.length;i++){
+      var t = rows[i].innerText||'';
+      if(t.indexOf(phone)!==-1 || (last7 && t.indexOf(last7)!==-1)){
+        var cells = rows[i].querySelectorAll('td');
+        // عمود M = الخلية رقم 13
+        var m = cells[12] ? cells[12].innerText.trim() : '';
+        return {row: rows[i], m: m};
+      }
+    }
+    return null;
+  }
+  window.V56_saveOne = async function(id){
+    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
+    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
+    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟\nهنبعت للشيت وبعدين هنتأكد من الجدول نفسه.')) return;
+    var btn = document.querySelector('button[onclick*="'+id+'"]');
+    if(btn){ btn.disabled=true; btn.textContent='⏳ بيبعت للشيت...'; }
+    // 1) ابعت بـ no-cors - دي الطريقة الوحيدة اللي بتعدي من Apps Script
+    try{
+      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
+    }catch(e){}
+    if(btn) btn.textContent='⏳ بنتأكد من الشيت...';
+    // 2) حدث الشيت واتأكد من عمود M في الجدول
+    try{ if(window.forceRefresh) await window.forceRefresh(); }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 3000); });
+    try{ if(window.forceRefresh) await window.forceRefresh(); }catch(e){}
+    await new Promise(function(r){ setTimeout(r, 1000); });
+    var found = findRowInTable(String(a.phone||''), String(a.last7||''));
+    var isSaved = found && found.m && found.m.indexOf(a.rep)!==-1;
+    if(btn){ btn.disabled=false; btn.textContent='💾 حفظ في M'; }
+    if(!isSaved){
+      alert('❌ متحفظش فعلا في عمود M\nاللي لقيناه في الجدول: '+(found ? ('عمود M = ['+(found.m||'فاضي')+']') : 'الرقم مش لاقيه في الجدول خالص')+'\n\nالأسباب المحتملة:\n1- ورقة الشهر غلط - انت فاتح ورقة '+ (window.currentSheet||'') +' والبوليصة في ورقة '+ (a.sheet||'') +'\n2- رابط الشيت WEB_APP_URL قديم\n3- سكربت جوجل مفيهوش action اسمها saveToM\n\nهتفضل في الأرشيف زي ما هي.');
+      return;
+    }
+    a.savedToSheet = true;
+    a.savedToMAt = new Date().toLocaleString('ar-EG');
+    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+    alert('✅ اتسجل فعلا - لقينا اسم المندوب في عمود M في الجدول: '+found.m);
+  };
+  window.V55_saveOne = window.V56_saveOne;
+  window.V54_saveOne = window.V56_saveOne;
+  window.V53_saveOne = window.V56_saveOne;
+  window.V18_saveOneToM = window.V56_saveOne;
+
+  // سلة الحذف - زي ما هي
+  window.V55_deleteOne = window.V55_deleteOne || async function(id){
+    if(!confirm('تمسح البوليصة دي من الأرشيف؟')) return;
+    window.archiveData = window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
+    try{ if(window.V19_dbDelete) await window.V19_dbDelete(id); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+  };
+  window.deleteArchiveOne = window.V55_deleteOne;
+
+  // زرار تشخيص - دوس عليه وابعتلي اللي هيطلع
+  window.V56_diag = function(){
+    alert('التشخيص:\nWEB_APP_URL = '+(window.WEB_APP_URL||'مش موجود')+'\nالورقة المفتوحة = '+(window.currentSheet||'مش موجود')+'\nعدد الأرشيف = '+(window.archiveData||[]).length+'\n\nلو WEB_APP_URL فاضي أو قديم، دي المشكلة - الشيت مش بيوصله حاجة أصلا.');
+  };
+  setTimeout(function(){
+    if(document.getElementById('v56DiagBtn')) return;
+    var sec = document.getElementById('archive');
+    if(!sec) return;
+    var b = document.createElement('button');
+    b.id='v56DiagBtn'; b.textContent='🔍 تشخيص ليه مش بيسجل في M';
+    b.style.cssText='padding:10px 14px;border:0;border-radius:10px;background:#38bdf8;color:#fff;font-weight:700;cursor:pointer;margin:8px 4px';
+    b.onclick = window.V56_diag;
+    sec.prepend(b);
+  }, 1200);
+  console.log('V56 ready');
+})();
+</script>
 </body>
 </html>
