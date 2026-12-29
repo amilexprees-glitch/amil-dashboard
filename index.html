@@ -3088,78 +3088,115 @@ console.log('V27 pending + month sheet loaded');
   window.NEXT_restoreAllV39=function(){ var n=[]; document.querySelectorAll('.v39Check:checked').forEach(function(c){ n.push(c.getAttribute('data-name')); }); if(!n.length) return alert('Select at least one'); localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:n, toSheet:'1/12/2026'})); alert('Restored '+n.length+' reps for '+window.ARCH_DAY_V39); };
 })();
 </script>
- <script>
-// V59 - تنضيف: زرار واحد بس، وصف واحد ثابت، ومفيش تخمين
+<script>
+// V60 - رجع زرار الحفظ + الغي المسح الأوتوماتيك + ذاكرة M بتتحدث كل 30 ثانية
 (function(){
-  // 1) امسح كل الصناديق والزراير الزيادة اللي عملناها
-  setTimeout(function(){
-    ['v51Type','v51Rep','v51Month','v51Day','v56DiagBtn','v51Box'].forEach(function(id){
-      var el=document.getElementById(id); if(el) el.remove();
+  // 1) ذاكرة M - تحفظ اللي اتسجل في عمود M فعلا
+  function getMHistory(){ try{ return JSON.parse(localStorage.getItem('amiaMHistory')||'[]'); }catch(e){ return []; } }
+  function saveMHistory(h){ try{ localStorage.setItem('amiaMHistory', JSON.stringify(h.slice(0,2000))); }catch(e){} }
+  window.V60_captureM = function(){
+    var hist = getMHistory();
+    var seen = {};
+    hist.forEach(function(x){ seen[x.phone+'|'+x.row] = true; });
+    var added = 0;
+    // من الجدول اللي في الصفحة - عمود M = خلية 13، عمود G = خلية 7
+    document.querySelectorAll('table tr').forEach(function(tr, idx){
+      var cells = tr.querySelectorAll('td'); if(cells.length<13) return;
+      var m = cells[12] ? cells[12].innerText.trim() : '';
+      if(!m || m.indexOf('المندوب')!==-1) return;
+      var phone = cells[6] ? cells[6].innerText.replace(/[^0-9]/g,'') : '';
+      var client = cells[1] ? cells[1].innerText.trim() : '';
+      if(!phone) return;
+      var key = phone+'|'+(idx+1);
+      if(seen[key]) return;
+      hist.unshift({phone: phone, client: client, rep: m, row: idx+1, sheet: window.currentSheet||'', at: new Date().toLocaleString('ar-EG')});
+      seen[key]=true; added++;
     });
-    // امسح أي صندوق أصفر فيه كلمة V51 أو تشخيص
-    document.querySelectorAll('div,section').forEach(function(d){
-      if(d.textContent && (d.textContent.indexOf('V51')!==-1 || d.textContent.indexOf('تشخيص ليه')!==-1) && d.id!=='archive'){
-        if(d.children.length<5) d.style.display='none';
-      }
-    });
-    // خلي زراير الأرشيف العلوية زرارين بس
-    var arch=document.getElementById('archive'); if(arch) arch.querySelectorAll('button').forEach(function(b){
-      var t=b.textContent||'';
-      if(t.indexOf('حفظ المجموعة')!==-1 || t.indexOf('اللي اتسجل')!==-1 || t.indexOf('تشخيص')!==-1) b.style.display='none';
-    });
-  },800);
-
-  // 2) هات رقم الصف من اسم الكارت نفسه - هو متسجل فيه أصلا (صف 10942) - متدورش من جديد
-  function rowFromCard(a){
-    if(a.row) return a.row;
-    if(a.sheetRow) return a.sheetRow;
-    var m = String(a.client||'').match(/صف\s*(\d+)/);
-    if(m) return parseInt(m[1]);
-    var m2 = String(a.source||'').match(/صف\s*(\d+)/);
-    if(m2) return parseInt(m2[1]);
-    return null;
+    if(added){ saveMHistory(hist); renderMHistory(); }
+  };
+  function renderMHistory(){
+    var box = document.getElementById('v60MHistory');
+    if(!box) return;
+    var hist = getMHistory();
+    var q = (document.getElementById('v60M search')?.value||'').trim();
+    // عرض بسيط
+    box.innerHTML = '<div style="display:flex;gap:6px;margin:8px 0"><input id="v60MSearch" placeholder="دور برقم أو اسم مندوب في ذاكرة M..." style="flex:1;padding:9px;background:#1e293b;border:1px solid #38bdf8;border-radius:10px;color:#fff" oninput="V60_renderM()"><span style="padding:9px;background:#0f172a;border-radius:10px">محفوظ: '+hist.length+'</span></div>'
+      + '<div style="max-height:220px;overflow:auto">' + hist.filter(function(x){ var qq=(document.getElementById('v60MSearch')?.value||'').trim(); return !qq || x.phone.indexOf(qq)!==-1 || x.rep.indexOf(qq)!==-1 || (x.client||'').indexOf(qq)!==-1; }).slice(0,100).map(function(x){
+        return '<div style="display:flex;justify-content:space-between;background:#0f172a;padding:8px;border-radius:10px;margin:4px 0;font-size:13px"><span>📞 '+x.phone+' - '+(x.client||'')+'</span><span>👤 '+x.rep+' - صف '+x.row+'<br><small>'+x.at+'</small></span></div>';
+      }).join('') + '</div>';
   }
-  // 3) حفظ واحد - زرار واحد بس - بيبعت مرة واحدة بالصف الثابت - وبيقفل الزرار لحد ما يخلص عشان ميتكررش
+  window.V60_renderM = renderMHistory;
+  // حط صندوق الذاكرة مكان ذاكرة 15 يوم القديمة
+  setTimeout(function(){
+    var old = document.getElementById('memoryBox') || document.querySelector('[id*="memory"]');
+    var arch = document.getElementById('archive');
+    if(arch && !document.getElementById('v60MHistory')){
+      var div = document.createElement('div');
+      div.id='v60MHistory'; div.style.cssText='background:#020617;border:1px solid #38bdf8;border-radius:12px;padding:12px;margin:10px 0';
+      div.innerHTML='<b>🗂️ ذاكرة عمود M - بتتحدث كل 30 ثانية - للاسترجاع في أي وقت</b>';
+      arch.prepend(div);
+    }
+    // شغل التحديث كل 30 ثانية
+    setInterval(function(){ window.V60_captureM(); }, 30000);
+    window.V60_captureM();
+    renderMHistory();
+  }, 1000);
+
+  // 2) رجع زرار الحفظ + امنع المسح الأوتوماتيك
+  // الأرشيف الأصلي بيمسح اللي اتسجل - هنوقف الفلتر ده بأننا نرجع الداتا قبل الرسم
+  var _origRender = window.renderArchive;
+  window.renderArchive = function(){
+    // احفظ نسخة قبل ما الأصلي يمسحها
+    var backup = [...(window.archiveData||[])];
+    if(_origRender) _origRender();
+    // رجع اللي اتمسح ظلم
+    var ids = new Set((window.archiveData||[]).map(function(x){ return String(x.id); }));
+    backup.forEach(function(a){ if(!ids.has(String(a.id))) window.archiveData.push(a); });
+    // ارسم الكروت بنفسنا بزرار حفظ + سلة - عشان نضمن الزرار موجود
+    var grid = document.getElementById('archiveGrid');
+    if(grid && window.archiveData.length){
+      grid.innerHTML = window.archiveData.map(function(a){
+        return '<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:10px">'
+          + '<b>'+(a.client||'بدون اسم')+'</b><br><small>'+a.phone+' - '+a.rep+'</small><br>'
+          + '<span style="font-size:12px;color:'+(a.savedToSheet?'#22c55e':'#f59e0b')+'">'+(a.savedToSheet?'✅ اتسجل في M':'⏳ لسه مش متسجل')+'</span><br>'
+          + '<div style="display:flex;gap:6px;margin-top:8px">'
+          + '<button onclick="V60_saveOne(\''+a.id+'\')" style="flex:1;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer">💾 حفظ في M</button>'
+          + '<button onclick="V60_deleteOne(\''+a.id+'\')" style="padding:8px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;cursor:pointer">🗑️</button>'
+          + '</div></div>';
+      }).join('');
+    }
+  };
   var busy=false;
-  window.V59_saveOne = async function(id){
-    if(busy) return alert('استنى، فيه حفظ شغال دلوقتي - متدوسش تاني');
+  window.V60_saveOne = async function(id){
+    if(busy) return alert('استنى الحفظ اللي شغال يخلص');
     var a=(window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
     if(!a) return;
-    var row=rowFromCard(a);
-    if(!row) return alert('الكارت ده مفيهوش رقم صف - سجله تاني من الكاميرا عشان ياخد صفه الصح');
-    // اقفل كل زراير الحفظ لحد ما يخلص - دي اللي كانت بتلخبط المناديب
+    // هات الصف من اسم الكارت لو موجود، غير كده من getMatches
+    var row = a.row || a.sheetRow || null;
+    var m = String(a.client||'').match(/صف\s*(\d+)/); if(m) row=parseInt(m[1]);
+    if(!row){
+      try{ var arr = window.getMatchesForLast7 ? window.getMatchesForLast7(a.last7) : []; if(arr.length===1) row=arr[0].row; }catch(e){}
+    }
+    if(!row) return alert('الكارت ده مفيهوش رقم صف - سجله تاني من الكاميرا');
+    if(!confirm('تسجل '+a.rep+' في صف '+row+' ؟')) return;
     busy=true;
     try{
       await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet})});
       a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG');
       try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
+      // سجله في ذاكرة M على طول من غير ما تستنى 30 ثانية
+      var h=getMHistory(); h.unshift({phone:a.phone, client:a.client, rep:a.rep, row:row, sheet:window.currentSheet||'', at:new Date().toLocaleString('ar-EG')}); saveMHistory(h); renderMHistory();
       if(window.renderArchive) window.renderArchive();
-      alert('✅ اتسجل '+a.rep+' في صف '+row+' بس - دوس تحديث وهتلاقيه في عمود M');
+      alert('✅ اتسجل في صف '+row+' واتحفظ في ذاكرة M كمان - وهيفضل في الأرشيف');
     }finally{ busy=false; }
   };
-  window.V18_saveOneToM=window.V59_saveOne;
-  window.V53_saveOne=window.V59_saveOne;
-  window.V54_saveOne=window.V59_saveOne;
-  window.V55_saveOne=window.V59_saveOne;
-  window.V56_saveOne=window.V59_saveOne;
-  window.V57_saveOne=window.V59_saveOne;
-  window.V58_saveOne=window.V59_saveOne;
-
-  // 4) الكاميرا: متسجلش غير لما تختار المندوب الأول، واقفل الزرار بعد أول دوسة
-  var _oldSaveCam = window.saveCamScansToSheet;
-  window.saveCamScansToSheet = async function(){
-    if(busy) return alert('استنى الحفظ اللي شغال يخلص');
-    busy=true;
-    try{ if(_oldSaveCam) await _oldSaveCam(); }finally{ setTimeout(function(){ busy=false; }, 1500); }
-  };
-  // 5) سلة حذف في الكارت - من غير زراير زيادة
-  window.V59_deleteOne = async function(id){
+  window.V60_deleteOne = async function(id){
     if(!confirm('تمسح الكارت ده من الأرشيف؟')) return;
     window.archiveData=window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
     try{ if(window.V19_dbDelete) await window.V19_dbDelete(id); }catch(e){}
     if(window.renderArchive) window.renderArchive();
   };
-  console.log('V59 cleanup ready - one button, one row');
+  console.log('V60 ready - archive + M history');
 })();
 </script>
 </body>
