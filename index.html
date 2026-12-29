@@ -3430,5 +3430,71 @@ console.log('V27 pending + month sheet loaded');
   console.log('V61c ready');
 })();
 </script>
+  <script>
+// V61d - نزل شريط الزراير جوه الأرشيف بس + رجع الكارت الـ 1 اللي مستخبي في النسخة
+(function(){
+  // 1) رجع الكارت الـ 1 لو archiveData فاضي بس النسخة فيها بيانات
+  function restoreIfEmpty(){
+    var cur = window.archiveData||[];
+    if(cur.length) return;
+    var snap=null; try{ snap=JSON.parse(localStorage.getItem('amiaSnap')||'null'); }catch(e){}
+    if(snap && snap.items && snap.items.length){
+      window.archiveData = snap.items;
+      try{ localStorage.setItem('amial_archive_v16', JSON.stringify(window.archiveData)); }catch(e){}
+      console.log('V61d restored from snapshot', window.archiveData.length);
+    } else {
+      // جرب من localStorage الأصلي
+      try{
+        var ls = JSON.parse(localStorage.getItem('amial_archive_v16')||'[]');
+        if(ls.length) window.archiveData = ls;
+      }catch(e){}
+    }
+  }
+  restoreIfEmpty();
+
+  // 2) نزل الشريط جوه الأرشيف - وشيله من الهيدر - كل ثانية لو رجع فوق ننزله تاني
+  function moveBarInside(){
+    var bar = document.getElementById('v61cTopBar');
+    var arch = document.getElementById('archive');
+    if(!bar || !arch) return;
+    // لو الشريط مش جوه الأرشيف - انقله جواه
+    if(!arch.contains(bar)){
+      arch.prepend(bar);
+      bar.style.margin='10px 0';
+    }
+    // شيل أي شريط تاني متكرر فوق
+    document.querySelectorAll('#v61cTopBar').forEach(function(b, i){ if(i>0) b.remove(); });
+    // شيل صندوق النسخة المكرر اللي فوق الأرشيف - خلي واحد بس جوه الأرشيف
+    var snaps = document.querySelectorAll('#v61SnapBox');
+    snaps.forEach(function(s, i){
+      if(!arch.contains(s)) s.remove();
+      if(i>0) s.remove();
+    });
+    // رجع الزراير الأصلية اللي فوق - اللي اتخفت بالغلط - عشان النظام يرجع طبيعي بره الأرشيف
+    // مش هنرجعها هنا، بس هنمنع شريطنا يطلع بره تاني
+  }
+  setInterval(moveBarInside, 800);
+  moveBarInside();
+
+  // 3) فك الفلتر نهائي ورسم الكارت - من غير ما يتحجب
+  window.V61b_filter = {rep:'', day:''};
+  try{
+    var r=document.getElementById('v61bRep'); if(r) r.value='';
+    var d=document.getElementById('v61bDay'); if(d) d.value='';
+    var ar=document.getElementById('archiveFilterRep'); if(ar) ar.value='';
+  }catch(e){}
+  // استنى قاعدة البيانات تحمل وبعدين ارسم
+  setTimeout(function(){ restoreIfEmpty(); if(window.renderArchive) window.renderArchive(); }, 1500);
+  setTimeout(function(){ restoreIfEmpty(); if(window.renderArchive) window.renderArchive(); }, 3500);
+  // لو حد دوس إظهار الكل - فك الفلتر وارسم من النسخة
+  var _oldClear = window.V61b_clearFilter;
+  window.V61b_clearFilter = function(){
+    window.V61b_filter={rep:'',day:''};
+    restoreIfEmpty();
+    if(window.renderArchive) window.renderArchive();
+  };
+  console.log('V61d ready - bar inside archive');
+})();
+</script>
 </body>
 </html>
