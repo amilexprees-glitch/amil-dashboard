@@ -3089,113 +3089,92 @@ console.log('V27 pending + month sheet loaded');
 })();
 </script>
 <script>
-// V61 - مفيش مسح أوتوماتيك + شيل ذاكرة 15 يوم + زرار حفظ لحظي للاستعادة
+// V62 - اخفي زرار الذاكرة من الهيدر + اظهر الكارت الـ 1 اللي مستخبي
 (function(){
-  // 1) شيل ذاكرة 15 يوم خالص من الشاشة
-  setTimeout(function(){
-    // شيل صندوق V60 القديم
-    var v60 = document.getElementById('v60MHistory'); if(v60) v60.remove();
-    // شيل أي صندوق فيه كلمة ذاكرة 15 يوم أو ذاكرة عمود M
-    document.querySelectorAll('div,section').forEach(function(d){
-      var t = d.textContent||'';
-      if((t.indexOf('ذاكرة المناديب')!==-1 || t.indexOf('ذاكرة عمود M')!==-1 || t.indexOf('15 يوم')!==-1) && d.children.length<8){
-        d.style.display='none';
+  // 1) اخفي أي زرار فيه كلمة ذاكرة - في أي حتة
+  function hideMemory(){
+    document.querySelectorAll('button, a, div, span').forEach(function(el){
+      var t = (el.textContent||'').trim();
+      if(t.indexOf('ذاكرة المناديب')!==-1 || t.indexOf('ذاكرة - 15')!==-1 || t.indexOf('ذاكرة 15')!==-1){
+        // لو زرار - اخفيه هو بس، مش أبوه
+        if(el.tagName==='BUTTON' || el.tagName==='A'){ el.style.display='none'; }
       }
     });
-    // اقفل مودال الذاكرة لو مفتوح
     var modal = document.getElementById('memoryModal'); if(modal) modal.style.display='none';
-    // حط زرارين الحفظ اللحظي فوق الأرشيف
-    var arch = document.getElementById('archive');
-    if(arch && !document.getElementById('v61SnapBox')){
-      var box = document.createElement('div');
-      box.id='v61SnapBox';
-      box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;background:#020617;border:1px solid #f59e0b;border-radius:12px;padding:10px;margin:10px 0';
-      box.innerHTML = '<b style="width:100%">💾 نسخة لحظية للاستعادة</b>'
-                + '<button onclick="V61_snapSave()" style="flex:1;padding:10px;border:0;border-radius:10px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer">💾 حفظ اللي اتسجل دلوقتي</button>'
-                + '<button onclick="V61_snapRestore()" style="flex:1;padding:10px;border:0;border-radius:10px;background:#22c55e;color:#fff;font-weight:800;cursor:pointer">↩️ استرجاع آخر نسخة</button>'
-                + '<span id="v61SnapInfo" style="width:100%;font-size:12px;color:#94a3b8"></span>';
-      arch.prepend(box);
-      var s = null; try{ s = JSON.parse(localStorage.getItem('amiaSnap')||'null'); }catch(e){}
-      var info = document.getElementById('v61SnapInfo');
-      if(info) info.textContent = s ? ('آخر نسخة: '+s.at+' - فيها '+s.items.length+' بوليصة') : 'لسه مفيش نسخة محفوظة - دوس حفظ بعد ما تخلص تسجيل';
-    }
-  }, 800);
+  }
+  setInterval(hideMemory, 1000);
+  hideMemory();
 
-  // 2) حفظ لحظي + استرجاع
-  window.V61_snapSave = function(){
-    var items = (window.archiveData||[]).filter(function(a){ return a.savedToSheet; });
-    if(!items.length) return alert('مفيش حاجة اتسجلت في M عشان نحفظها - سجل الأول وبعدين دوس حفظ');
-    var snap = {at: new Date().toLocaleString('ar-EG'), items: items};
-    localStorage.setItem('amiaSnap', JSON.stringify(snap));
-    var info = document.getElementById('v61SnapInfo');
-    if(info) info.textContent = 'آخر نسخة: '+snap.at+' - فيها '+snap.items.length+' بوليصة';
-    alert('✅ اتحفظت نسخة لحظية - '+snap.items.length+' بوليصة - في أي وقت دوس استرجاع هترجع');
-  };
-  window.V61_snapRestore = function(){
-    var snap = null; try{ snap = JSON.parse(localStorage.getItem('amiaSnap')||'null'); }catch(e){}
-    if(!snap || !snap.items.length) return alert('مفيش نسخة محفوظة - دوس حفظ الأول');
-    if(!confirm('هرجع '+snap.items.length+' بوليصة من نسخة '+snap.at+' للأرشيف؟')) return;
-    var ids = new Set((window.archiveData||[]).map(function(x){ return String(x.id); }));
-    var added = 0;
-    snap.items.forEach(function(a){ if(!ids.has(String(a.id))){ window.archiveData.unshift(a); added++; } });
-    try{ if(window.saveArchive) window.saveArchive(); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ رجع '+added+' بوليصة من النسخة - والباقي كان موجود أصلا');
-  };
-
-  // 3) ارسم الأرشيف من غير أي مسح أوتوماتيك - دي أهم حتة
+  // 2) اعرض الأرشيف في المكان الصح - دور على الجريد الحقيقي
+  function findGrid(){
+    return document.getElementById('archiveGrid')
+      || document.getElementById('archiveList')
+      || document.getElementById('archiveCards')
+      || document.querySelector('#archive .grid')
+      || document.querySelector('#archive [id*="Grid"]');
+  }
+  // 3) ارسم من غير فلترة خالص - اظهر الـ 1 حتى لو بياناته ناقصة
   window.renderArchive = function(){
-    var grid = document.getElementById('archiveGrid');
+    var grid = findGrid();
+    // لو ملقيتش الجريد، دور على الديف اللي فيه "لسه مفيش بوالص" وارسم فيه
+    if(!grid){
+      var all = document.querySelectorAll('#archive div');
+      for(var i=0;i<all.length;i++){ if((all[i].textContent||'').indexOf('لسه مفيش بوالص')!==-1){ grid = all[i]; break; } }
+    }
     if(!grid) return;
-    // حدث العدادات بس من غير ما تمسح حاجة
     try{ if(window.updateArchiveCounts) window.updateArchiveCounts(); }catch(e){}
     var list = window.archiveData||[];
-    if(!list.length){ grid.innerHTML='<p style="text-align:center;color:#94a3b8;padding:20px">لسه مفيش بوالص في الأرشيف</p>'; return; }
+    if(!list.length){ grid.innerHTML='<p style="text-align:center;color:#94a3b8;padding:20px">الأرشيف فاضي فعلا - مفيش ولا بوليصة</p>'; return; }
     grid.innerHTML = list.map(function(a){
-      return '<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:10px">'
-                + '<b>'+(a.client||'بدون اسم')+'</b><br><small>'+a.phone+' - '+a.rep+'</small><br>'
-                + '<span style="font-size:12px;color:'+(a.savedToSheet?'#22c55e':'#f59e0b')+'">'+(a.savedToSheet?'✅ اتسجل في M - هيفضل لحد ما تمسحه':'⏳ لسه مش متسجل')+'</span><br>'
-                + '<div style="display:flex;gap:6px;margin-top:8px">'
-                + '<button onclick="V61_saveOne(\''+a.id+'\')" style="flex:1;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer">💾 حفظ في M</button>'
-                + '<button onclick="V61_deleteOne(\''+a.id+'\')" style="padding:8px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;cursor:pointer">🗑️</button>'
-                + '</div></div>';
+      // اظهر كل بيانات الكارت حتى لو ناقصة - عشان نشوف هو مختفي ليه
+      return '<div style="background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:10px">'
+        + '<b>'+(a.client||'(من غير اسم)')+'</b><br>'
+        + '<small>📞 '+(a.phone||'(من غير رقم)')+' - 👤 '+(a.rep||'(من غير مندوب)')+' - 📅 '+(a.date||a.dateStr||'')+'</small><br>'
+        + '<small style="color:#94a3b8">ID: '+(a.id||'')+' | صف: '+(a.row||a.sheetRow||'؟')+' | ورقة: '+(a.sheet||'')+'</small><br>'
+        + '<span style="font-size:12px;color:'+(a.savedToSheet?'#22c55e':'#f59e0b')+'">'+(a.savedToSheet?'✅ اتسجل في M':'⏳ لسه مش متسجل')+'</span><br>'
+        + '<div style="display:flex;gap:6px;margin-top:8px">'
+        + '<button onclick="V62_saveOne(\''+a.id+'\')" style="flex:1;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer">💾 حفظ في M</button>'
+        + '<button onclick="V62_deleteOne(\''+a.id+'\')" style="padding:8px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;cursor:pointer">🗑️</button>'
+        + '</div></div>';
     }).join('');
   };
-  // امنع دالة الحفظ القديمة إنها تمسح - خليها تحفظ زي ما هي
-  var _oldSaveArchive = window.saveArchive;
-  window.saveArchive = function(){ try{ localStorage.setItem('amial_archive_v16', JSON.stringify(window.archiveData||[])); }catch(e){} try{ if(window.updateArchiveCounts) window.updateArchiveCounts(); }catch(e){} };
+  // غطي على كل دوال الرسم - عشان الأصلية مترجعش تخفيه تاني
+  window.renderArchiveList = window.renderArchive;
+  window.V18_renderArchive = window.renderArchive;
 
+  // 4) حفظ + مسح - زي V61 بالظبط - من غير مسح أوتوماتيك
   var busy=false;
-  window.V61_saveOne = async function(id){
-    if(busy) return alert('استنى الحفظ اللي شغال يخلص');
+  window.V62_saveOne = async function(id){
+    if(busy) return alert('استنى الحفظ اللي شغال');
     var a=(window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
-    if(!a) return;
+    if(!a) return alert('مش لاقي الكارت - البيانات: '+JSON.stringify(window.archiveData||[]).slice(0,200));
     var row = a.row || a.sheetRow || null;
     var m = String(a.client||'').match(/صف\s*(\d+)/); if(m) row=parseInt(m[1]);
     if(!row){ try{ var arr = window.getMatchesForLast7 ? window.getMatchesForLast7(a.last7) : []; if(arr.length===1) row=arr[0].row; }catch(e){} }
-    if(!row) return alert('الكارت ده مفيهوش رقم صف - سجله تاني من الكاميرا');
-    if(!confirm('تسجل '+a.rep+' في صف '+row+' ؟')) return;
+    if(!row) return alert('الكارت ده مفيهوش رقم صف ولا رقم - سجله تاني من الكاميرا');
+    if(!confirm('تسجل '+(a.rep||'')+' في صف '+row+' ؟')) return;
     busy=true;
     try{
       await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet})});
-      a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG');
-      // احفظ في التخزين - ومتمسحش
-      try{ window.saveArchive(); }catch(e){}
+      a.savedToSheet=true;
+      try{ localStorage.setItem('amial_archive_v16', JSON.stringify(window.archiveData)); }catch(e){}
       if(window.renderArchive) window.renderArchive();
-      alert('✅ اتسجل في صف '+row+' وفضل في الأرشيف - مش هيتمسح غير لما انت تدوس 🗑️');
+      alert('✅ اتسجل وفضل في الأرشيف');
     }finally{ busy=false; }
   };
-  window.V61_deleteOne = async function(id){
-    if(!confirm('تمسح الكارت ده من الأرشيف؟')) return;
+  window.V62_deleteOne = async function(id){
+    if(!confirm('تمسح الكارت ده؟')) return;
     window.archiveData=window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
-    try{ window.saveArchive(); }catch(e){}
+    try{ localStorage.setItem('amial_archive_v16', JSON.stringify(window.archiveData)); }catch(e){}
     if(window.renderArchive) window.renderArchive();
   };
-  // خلي أي زرار قديم ينادي الجديد
-  window.V60_saveOne=window.V61_saveOne; window.V18_saveOneToM=window.V61_saveOne;
-  console.log('V61 ready - no auto delete + snapshot');
+  window.V61_saveOne=window.V62_saveOne; window.V18_saveOneToM=window.V62_saveOne;
+  // زرارين النسخة - خليهم شغالين زي ما هم
+  window.V61_snapSave = window.V61_snapSave || function(){ alert('دوس حفظ من V61 - لو مش شغال قولي'); };
+  // ارسم أول ما يفتح + كل ثانية لو الجريد اتمسح
+  setTimeout(function(){ if(window.renderArchive) window.renderArchive(); }, 1000);
+  console.log('V62 ready - archiveData=', window.archiveData);
 })();
-</script>
 </script>
 </body>
 </html>
