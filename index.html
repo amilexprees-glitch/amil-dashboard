@@ -3088,674 +3088,78 @@ console.log('V27 pending + month sheet loaded');
   window.NEXT_restoreAllV39=function(){ var n=[]; document.querySelectorAll('.v39Check:checked').forEach(function(c){ n.push(c.getAttribute('data-name')); }); if(!n.length) return alert('Select at least one'); localStorage.setItem('amiaRestoreQueue', JSON.stringify({date:window.ARCH_DAY_V39, reps:n, toSheet:'1/12/2026'})); alert('Restored '+n.length+' reps for '+window.ARCH_DAY_V39); };
 })();
 </script>
-  <script>
-// V51 - أرشيف يحفظ المسجل فعلا + مندوب / شهر / يوم
+ <script>
+// V59 - تنضيف: زرار واحد بس، وصف واحد ثابت، ومفيش تخمين
 (function(){
-  function addBox(){
-    var sec = document.getElementById('archive');
-    if(!sec || document.getElementById('v51Box')) return;
-    var box = document.createElement('div');
-    box.id = 'v51Box';
-    box.style.cssText = 'background:#0f172a;border:1px solid #f59e0b;border-radius:12px;padding:12px;margin:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
-    box.innerHTML = `
-      <b style="width:100%">💾 حفظ الأرشيف في عمود M - اختار الأول وبعدين دوس حفظ:</b>
-      <select id="v51Type" style="padding:9px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155">
-        <option value="recorded">✅ اللي اتسجل فعلاً</option>
-        <option value="notFound">❌ اللي مش موجود</option>
-        <option value="all">الكل</option>
-      </select>
-      <select id="v51Rep" style="padding:9px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155"><option value="">كل المناديب</option></select>
-      <select id="v51Month" style="padding:9px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155">
-        <option value="">كل الشهور</option>
-        <option value="/01/">يناير</option><option value="/02/">فبراير</option>
-        <option value="/03/">مارس</option><option value="/04/">أبريل</option>
-        <option value="/05/">مايو</option><option value="/06/">يونيو</option>
-        <option value="/07/">يوليو</option><option value="/08/">أغسطس</option>
-        <option value="/09/">سبتمبر</option><option value="/10/">أكتوبر</option>
-        <option value="/11/">نوفمبر</option><option value="/12/">ديسمبر</option>
-      </select>
-      <input type="date" id="v51Day" style="padding:8px;border-radius:9px;background:#020617;color:#fff;border:1px solid #334155">
-      <button onclick="V51_save()" style="padding:10px 14px;border:0;border-radius:10px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer">💾 حفظ المختار في M</button>
-      <span id="v51Count" style="color:#94a3b8;font-size:13px"></span>
-    `;
-    var firstBtn = sec.querySelector('button');
-    if(firstBtn) firstBtn.parentNode.insertBefore(box, firstBtn);
-    else sec.prepend(box);
-    fillReps();
-  }
-  function fillReps(){
-    var sel = document.getElementById('v51Rep'); if(!sel) return;
-    var reps = {};
-    (window.archiveData||[]).forEach(function(a){ if(a.rep) reps[a.rep]=1; });
-    sel.innerHTML = '<option value="">كل المناديب</option>' + Object.keys(reps).map(function(r){ return '<option>'+r+'</option>'; }).join('');
-    updateCount();
-  }
-  function getFiltered(){
-    var list = [...(window.archiveData||[])];
-    var type = document.getElementById('v51Type').value;
-    var rep = document.getElementById('v51Rep').value;
-    var month = document.getElementById('v51Month').value;
-    var day = document.getElementById('v51Day').value;
-    if(type==='recorded') list = list.filter(function(a){ return !a.notFound; });
-    if(type==='notFound') list = list.filter(function(a){ return a.notFound; });
-    if(rep) list = list.filter(function(a){ return a.rep===rep; });
-    if(month) list = list.filter(function(a){ return (a.date||'').indexOf(month)!==-1; });
-    if(day){
-      var p = day.split('-'); var d2 = p[2]+'/'+p[1]+'/'+p[0];
-      list = list.filter(function(a){ return (a.date||'')===d2; });
-    }
-    return list;
-  }
-  function updateCount(){
-    var c = document.getElementById('v51Count'); if(c) c.textContent = 'هيتحفظ: ' + getFiltered().length + ' بوليصة';
-  }
-  document.addEventListener('change', function(e){
-    if(e.target && e.target.id && e.target.id.indexOf('v51')===0) updateCount();
-  });
-  window.V51_save = async function(){
-    var toSave = getFiltered();
-    if(!toSave.length) return alert('مفيش حاجة بالفلتر ده - جرب تغير المندوب أو اليوم أو اختار الكل');
-    if(!confirm('هتحفظ '+toSave.length+' بوليصة في عمود M؟')) return;
-    var done=0, failed=0;
-    for(var a of toSave){
-      try{
-        await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
-        window.archiveData = window.archiveData.filter(function(x){ return x.id!==a.id; });
-        if(window.V19_dbDelete) await window.V19_dbDelete(a.id);
-        done++;
-      }catch(e){ failed++; }
-      await new Promise(function(r){ setTimeout(r,300); });
-    }
-    if(window.updateArchiveCounts) window.updateArchiveCounts();
-    if(window.renderArchive) window.renderArchive();
-    fillReps();
-    alert('✅ اتحفظ '+done+' في M - فشل '+failed);
-  };
-  setTimeout(addBox, 1000);
-})();
-</script>
-  <script>
-// V52 - إصلاح: أي مسح باركود يتحفظ في الأرشيف حتى لو متسجل فعلا
-(function(){
-  // 1) غطي على addToArchive القديمة - متحفظش ترفض المتسجل
-  var oldAdd = window.addToArchive;
-  window.addToArchive = async function(item){
-    if(!item || !item.phone) return;
-    var now = new Date();
-    var last7 = item.last7 || String(item.phone).slice(-7);
-    // متحذفش لو موجود قبل كده بنفس الرقم ونفس اليوم ونفس المندوب - امنع التكرار بس
-    var dup = (window.archiveData||[]).find(function(a){
-      return a.last7===last7 && a.rep===(item.rep||'') && a.dateStr===now.toISOString().slice(0,10);
-    });
-    if(dup) return dup;
-    var rec = {
-      id: Date.now()+"_"+Math.floor(Math.random()*100000),
-      phone: item.phone||"", client: item.client||"", rep: item.rep||"",
-      sheet: item.sheet||window.currentSheet, source: item.source||"كاميرا باركود",
-      price: item.price||"", last7: last7,
-      date: now.toLocaleDateString('ar-EG'), dateStr: now.toISOString().slice(0,10),
-      time: now.toLocaleTimeString('ar-EG'), timestamp: now.getTime(),
-      image: item.image||"", savedToSheet:false,
-      notFound: item.notFound!==undefined ? item.notFound : false
-    };
-    window.archiveData = window.archiveData||[];
-    window.archiveData.unshift(rec);
-    try{ if(window.V19_dbAdd) await window.V19_dbAdd(rec); }catch(e){}
-    try{ if(window.saveArchive) await window.saveArchive(); }catch(e){}
-    if(window.updateArchiveCounts) window.updateArchiveCounts();
-    // مترندرش بالقديمة اللي بتمسح المتسجل - استخدم الجديدة تحت
-    if(window.V52_render) window.V52_render();
-    return rec;
-  };
-
-  // 2) غطي على renderArchive القديمة اللي كانت بتمسح المتسجل
-  window.V52_render = function(){
-    var grid = document.getElementById('archiveGrid');
-    if(!grid) return;
-    if(window.updateArchiveCounts) window.updateArchiveCounts();
-    // متفلترش - اعرض الكل، المسجل والمش موجود
-    var list = window.archiveData||[];
-    if(!list.length){
-      grid.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:30px">لسه مفيش بوالص محفوظة - امسح باركود وهتظهر هنا</div>';
-      return;
-    }
-    grid.innerHTML = list.slice(0,100).map(function(a){
-      return '<div style="background:#0f172a;border:1px solid '+(a.notFound?'#ef4444':'#22c55e')+';border-radius:12px;padding:10px">'
-        + '<b>'+(a.client||'بدون اسم')+'</b><br><small>'+a.phone+' - '+a.rep+' - '+a.date+'</small><br>'
-        + '<span style="color:'+(a.notFound?'#ef4444':'#22c55e')+';font-size:12px">'+(a.notFound?'❌ مش موجود':'✅ اتسجل فعلاً')+'</span><br>'
-        + '<button onclick="V18_saveOneToM(\''+a.id+'\')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer">💾 حفظ في M</button>'
-        + '</div>';
-    }).join('');
-  };
-  // خلي renderArchive الأصلية تنادي الجديدة
-  window.renderArchive = window.V52_render;
-
-  // 3) لما الكاميرا تسجل واحد متسجل فعلا، احفظه في الأرشيف كمان
-  if(window.finishRegisterOne && !window._v52Hooked){
-    window._v52Hooked = true;
-    var oldFinish = window.finishRegisterOne;
-    window.finishRegisterOne = function(row, rep, source, photo){
-      var r = oldFinish(row, rep, source, photo);
-      try{
-        var phone = row && (row.phone || row[3] || '');
-        if(phone) window.addToArchive({phone: String(phone), client: row.client || row[1] || '', rep: rep||'', sheet: window.currentSheet, source: source||'كاميرا باركود', image: photo||'', notFound: false});
-      }catch(e){}
-      return r;
-    };
-  }
-  console.log('V52 ready - barcode will save to archive');
-})();
-</script>
-  <script>
-// V53 - إصلاح نهائي: العداد + الزرار + البحث من نفس المصدر
-(function(){
-  // 1) أوقف المسح التلقائي - renderArchive القديمة كانت بتمسح المتسجل
-  // هنخليها مترجعش تمسح، وهنرسم احنا من غير فلتر
-  var _origRender = window.renderArchive;
-  window.renderArchive = function(){
-    var grid = document.getElementById('archiveGrid');
-    var empty = document.getElementById('archiveEmpty');
-    if(!grid) return;
-    var list = window.archiveData || [];
-    // حدث العدادات من نفس الليست اللي هنرسمها - عشان ميبقاش 0 والكروت ظاهرة
-    var total = document.getElementById('archiveTotalStat');
-    if(total) total.textContent = list.length;
-    var todayEl = document.getElementById('archiveTodayStat');
-    if(todayEl){
-      var today = new Date().toISOString().slice(0,10);
-      todayEl.textContent = list.filter(function(a){ return a.dateStr===today; }).length;
-    }
-    var badge = document.getElementById('archiveCount');
-    if(badge) badge.textContent = list.length;
-    var v51c = document.getElementById('v51Count');
-    if(v51c) v51c.textContent = 'اللي في الأرشيف دلوقتي: ' + list.length + ' بوليصة';
-    if(!list.length){
-      grid.innerHTML = '';
-      if(empty) empty.style.display = 'block';
-      return;
-    }
-    if(empty) empty.style.display = 'none';
-    // فلتر البحث - عشان البحث يشتغل
-    var q = (document.getElementById('archiveSearch')?.value||'').trim();
-    var repF = document.getElementById('archiveFilterRep')?.value||'';
-    var show = list.filter(function(a){
-      if(repF && a.rep!==repF) return false;
-      if(q && (String(a.phone).indexOf(q)===-1 && String(a.client||'').indexOf(q)===-1)) return false;
-      return true;
-    });
-    grid.innerHTML = show.map(function(a){
-      return '<div style="background:#0f172a;border:1px solid '+(a.notFound?'#ef4444':'#22c55e')+';border-radius:12px;padding:10px">'
-        + '<b>'+(a.client||'بدون اسم')+'</b><br><small>'+a.phone+' - '+a.rep+' - '+a.date+'</small><br>'
-        + '<span style="font-size:12px;color:'+(a.notFound?'#ef4444':'#22c55e')+'">'+(a.notFound?'❌ مش موجود':'✅ اتسجل فعلاً')+'</span><br>'
-        + '<button onclick="V53_saveOne(\''+a.id+'\')" style="margin-top:6px;padding:7px 12px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer;font-weight:700">💾 حفظ في M</button>'
-        + '</div>';
-    }).join('');
-  };
-
-  // 2) زرار حفظ واحد شغال - مبيعتمدش على event ولا على archiveData الممسوحة
-  window.V53_saveOne = async function(id){
-    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
-    if(!a) return alert('البوليصة دي مش موجودة في archiveData - دوس إعادة تحميل الأرشيف تحت');
-    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟')) return;
-    try{
-      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
-    }catch(e){}
-    window.archiveData = window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
-    try{ if(window.V19_dbDelete) await window.V19_dbDelete(a.id); }catch(e){}
-    window.renderArchive();
-    alert('✅ اتحفظ في M واتمسح من الأرشيف - فاضل ' + window.archiveData.length);
-  };
-  // خلي الزرار القديم ينادي الجديد
-  window.V18_saveOneToM = window.V53_saveOne;
-
-  // 3) إعادة تحميل من القاعدة - لو العداد 0 والكروت ظاهرة
-  window.V53_reload = async function(){
-    try{
-      var all = await window.V19_dbGetAll();
-      all.sort(function(x,y){ return (y.timestamp||0)-(x.timestamp||0); });
-      window.archiveData = all;
-      window.renderArchive();
-      alert('✅ اتحمل من القاعدة: ' + all.length + ' بوليصة - لو لسه 0 يبقى القاعدة فاضية فعلاً');
-    }catch(e){ alert('مش قادر أقرأ القاعدة: '+e.message); }
-  };
-
-  // 4) بعد ما الشيت يحمل، أعد الرسم تاني عشان العداد ميتصفرش
-  setTimeout(function(){ window.renderArchive(); }, 2500);
-  setTimeout(function(){ window.renderArchive(); }, 5000);
-
-  // أضف زرار إعادة التحميل لو مش موجود
+  // 1) امسح كل الصناديق والزراير الزيادة اللي عملناها
   setTimeout(function(){
-    if(document.getElementById('v53ReloadBtn')) return;
-    var sec = document.getElementById('archive');
-    if(!sec) return;
-    var b = document.createElement('button');
-    b.id='v53ReloadBtn'; b.textContent='🔄 إعادة تحميل الأرشيف من القاعدة';
-    b.style.cssText='padding:10px 14px;border:0;border-radius:10px;background:#22c55e;color:#fff;font-weight:700;cursor:pointer;margin:8px 0';
-    b.onclick = window.V53_reload;
-    sec.prepend(b);
-  }, 1200);
-})();
-</script>
-  <script>
-// V54 - اللي يتحفظ في M يفضل في الأرشيف ومايتمسحش
-(function(){
-  // 1) الحفظ الفردي - ميمسحش، يعلم بس إنه اتحفظ
-  window.V54_saveOne = async function(id){
-    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
-    if(!a) return alert('مش لاقي البوليصة دي - دوس إعادة تحميل الأرشيف');
-    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟\nهيفضل موجود في الأرشيف ومش هيتمسح.')) return;
-    try{
-      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
-    }catch(e){}
-    // أهم سطر: متتمسحش - علم بس
-    a.savedToSheet = true;
-    a.savedToMAt = new Date().toLocaleString('ar-EG');
-    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتحفظ في M وفضل في الأرشيف - لو حابب تمسحه دوس مسح بنفسك');
-  };
-  window.V53_saveOne = window.V54_saveOne;
-  window.V18_saveOneToM = window.V54_saveOne;
-
-  // 2) الحفظ الجماعي V51 - ميمسحش كمان
-  window.V51_save = async function(){
-    // هناخد نفس الفلتر بتاع V51: مندوب / شهر / يوم / نوع
-    var list = [...(window.archiveData||[])];
-    var type = document.getElementById('v51Type')?.value || 'all';
-    var rep = document.getElementById('v51Rep')?.value || '';
-    var month = document.getElementById('v51Month')?.value || '';
-    var day = document.getElementById('v51Day')?.value || '';
-    if(type==='recorded') list = list.filter(function(a){ return !a.notFound; });
-    if(type==='notFound') list = list.filter(function(a){ return a.notFound; });
-    if(rep) list = list.filter(function(a){ return a.rep===rep; });
-    if(month) list = list.filter(function(a){ return (a.date||'').indexOf(month)!==-1; });
-    if(day){
-      var p = day.split('-'); var d2 = p[2]+'/'+p[1]+'/'+p[0];
-      list = list.filter(function(a){ return (a.date||'')===d2; });
-    }
-    if(!list.length) return alert('مفيش حاجة بالفلتر ده');
-    if(!confirm('هتحفظ '+list.length+' بوليصة في M؟\nكلهم هيفضلوا في الأرشيف ومش هيتمسحوا.')) return;
-    var done=0;
-    for(var a of list){
-      try{
-        await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
-        a.savedToSheet = true;
-        a.savedToMAt = new Date().toLocaleString('ar-EG');
-        try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-        done++;
-      }catch(e){}
-      await new Promise(function(r){ setTimeout(r,300); });
-    }
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتحفظ '+done+' في M وكلهم فضلوا في الأرشيف');
-  };
-  window.V18_saveAllToM = window.V51_save;
-  window.V50_saveFilteredToM = window.V51_save;
-
-  // 3) خلي الرسم يبين اللي اتحفظ
-  var _oldRender = window.renderArchive;
-  window.renderArchive = function(){
-    if(_oldRender) _oldRender();
-    // بعد الرسم، زود كلمة "اتحفظ في M" على الكروت اللي اتحفظت
-    (window.archiveData||[]).forEach(function(a){
-      if(!a.savedToSheet) return;
-      var grid = document.getElementById('archiveGrid');
-      if(!grid) return;
-      // مش هنعيد الرسم كله، هنسيب العلامة في المرة الجاية - كفاية إنها متتمسحش
+    ['v51Type','v51Rep','v51Month','v51Day','v56DiagBtn','v51Box'].forEach(function(id){
+      var el=document.getElementById(id); if(el) el.remove();
     });
-  };
-  console.log('V54 ready - save keeps archive');
-})();
-</script>
-  <script>
-// V55 - تأكيد الحفظ من الشيت فعلا + سلة حذف في الكارت
-(function(){
-  // 1) حفظ واحد - يستنى رد الشيت، ومبيعلمش اتسجل غير لو الشيت أكد
-  window.V55_saveOne = async function(id){
-    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
-    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
-    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟')) return;
-    var btn = document.querySelector('button[onclick="V55_saveOne(\''+id+'\')"]');
-    if(btn){ btn.disabled=true; btn.textContent='⏳ جاري الحفظ...'; }
-    var ok = false, msg = '';
-    try{
-      // من غير no-cors عشان نشوف رد الشيت فعلا
-      var res = await fetch(window.WEB_APP_URL,{
-        method:'POST',
-        headers:{'Content-Type':'text/plain;charset=utf-8'},
-        body: JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})
-      });
-      var txt = await res.text();
-      // الشيت بيرجع success أو ok أو تم - لو رجع كده يبقى اتسجل فعلا
-      if(res.ok && (txt.indexOf('success')!==-1 || txt.indexOf('ok')!==-1 || txt.indexOf('تم')!==-1 || txt.indexOf('OK')!==-1 || txt.length<200)){
-        ok = true;
-      } else {
-        msg = txt.slice(0,120);
+    // امسح أي صندوق أصفر فيه كلمة V51 أو تشخيص
+    document.querySelectorAll('div,section').forEach(function(d){
+      if(d.textContent && (d.textContent.indexOf('V51')!==-1 || d.textContent.indexOf('تشخيص ليه')!==-1) && d.id!=='archive'){
+        if(d.children.length<5) d.style.display='none';
       }
-    }catch(e){
-      // لو فشل بسبب CORS - جرب no-cors كمحاولة أخيرة بس متعلمش اتسجل
-      msg = 'النت أو رابط الشيت مش بيرد - ' + e.message;
-    }
-    if(btn){ btn.disabled=false; btn.textContent='💾 حفظ في M'; }
-    if(!ok){
-      alert('❌ متحفظش فعلا في الشيت\nالسبب: '+(msg||'الشيت مردش')+'\nهيفضل في الأرشيف زي ما هو، حاول تاني واتأكد إن النت شغال.');
-      return;
-    }
-    a.savedToSheet = true;
-    a.savedToMAt = new Date().toLocaleString('ar-EG');
-    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتسجل فعلا في عمود M - والشيت أكد - وفضل في الأرشيف');
-  };
-  window.V54_saveOne = window.V55_saveOne;
-  window.V53_saveOne = window.V55_saveOne;
-  window.V18_saveOneToM = window.V55_saveOne;
+    });
+    // خلي زراير الأرشيف العلوية زرارين بس
+    var arch=document.getElementById('archive'); if(arch) arch.querySelectorAll('button').forEach(function(b){
+      var t=b.textContent||'';
+      if(t.indexOf('حفظ المجموعة')!==-1 || t.indexOf('اللي اتسجل')!==-1 || t.indexOf('تشخيص')!==-1) b.style.display='none';
+    });
+  },800);
 
-  // 2) سلة حذف في الكارت - تمسح الكارت ده بس
-  window.V55_deleteOne = async function(id){
-    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
+  // 2) هات رقم الصف من اسم الكارت نفسه - هو متسجل فيه أصلا (صف 10942) - متدورش من جديد
+  function rowFromCard(a){
+    if(a.row) return a.row;
+    if(a.sheetRow) return a.sheetRow;
+    var m = String(a.client||'').match(/صف\s*(\d+)/);
+    if(m) return parseInt(m[1]);
+    var m2 = String(a.source||'').match(/صف\s*(\d+)/);
+    if(m2) return parseInt(m2[1]);
+    return null;
+  }
+  // 3) حفظ واحد - زرار واحد بس - بيبعت مرة واحدة بالصف الثابت - وبيقفل الزرار لحد ما يخلص عشان ميتكررش
+  var busy=false;
+  window.V59_saveOne = async function(id){
+    if(busy) return alert('استنى، فيه حفظ شغال دلوقتي - متدوسش تاني');
+    var a=(window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
     if(!a) return;
-    if(!confirm('تمسح '+a.phone+' - '+(a.client||'')+' من الأرشيف؟\nمش هيتمسح من الشيت، من الأرشيف بس.')) return;
-    window.archiveData = window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
-    try{ if(window.V19_dbDelete) await window.V19_dbDelete(a.id); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-  };
-  window.deleteArchiveOne = window.V55_deleteOne;
-
-  // 3) أعد رسم الكروت بسلة الحذف + حالة حقيقية
-  var _oldRender = window.renderArchive;
-  window.renderArchive = function(){
-    if(_oldRender) _oldRender();
-    // بعد الرسم القديم، عدّل أزرار الكروت وحط سلة
-    var grid = document.getElementById('archiveGrid');
-    if(!grid) return;
-    var cards = grid.children;
-    // هنبني الكروت من جديد عشان نضمن السلة موجودة في كل كارت
-    var list = window.archiveData||[];
-    if(!list.length) return;
-    var q = (document.getElementById('archiveSearch')?.value||'').trim();
-    var repF = document.getElementById('archiveFilterRep')?.value||'';
-    var show = list.filter(function(a){
-      if(repF && a.rep!==repF) return false;
-      if(q && String(a.phone).indexOf(q)===-1 && String(a.client||'').indexOf(q)===-1) return false;
-      return true;
-    });
-    grid.innerHTML = show.map(function(a){
-      var saved = !!a.savedToSheet;
-      return '<div style="background:#0f172a;border:1px solid '+(a.notFound?'#ef4444':'#22c55e')+';border-radius:12px;padding:10px">'
-        + '<b>'+(a.client||'بدون اسم')+'</b><br><small>'+a.phone+' - '+a.rep+' - '+a.date+'</small><br>'
-        + '<span style="font-size:12px;color:'+(saved?'#22c55e':(a.notFound?'#ef4444':'#f59e0b'))+'">'
-        + (saved ? '✅ اتسجل فعلاً في M' + (a.savedToMAt ? ' - '+a.savedToMAt : '') : (a.notFound ? '❌ مش موجود' : '⏳ لسه مش متسجل في M')) + '</span><br>'
-        + '<div style="display:flex;gap:6px;margin-top:8px">'
-        + '<button onclick="V55_saveOne(\''+a.id+'\')" style="flex:1;padding:7px;border:0;border-radius:8px;background:#f59e0b;color:#fff;cursor:pointer;font-weight:700">💾 حفظ في M</button>'
-        + '<button onclick="V55_deleteOne(\''+a.id+'\')" title="مسح الكارت ده بس" style="padding:7px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;cursor:pointer;font-weight:700">🗑️</button>'
-        + '</div></div>';
-    }).join('');
-  };
-  setTimeout(function(){ if(window.renderArchive) window.renderArchive(); }, 800);
-  console.log('V55 ready - real confirm + trash in card');
-})();
-</script>
-  <script>
-// V56 - حفظ في M بـ no-cors + تأكيد من الجدول نفسه
-(function(){
-  function findRowInTable(phone, last7){
-    var rows = document.querySelectorAll('table tr');
-    for(var i=0;i<rows.length;i++){
-      var t = rows[i].innerText||'';
-      if(t.indexOf(phone)!==-1 || (last7 && t.indexOf(last7)!==-1)){
-        var cells = rows[i].querySelectorAll('td');
-        // عمود M = الخلية رقم 13
-        var m = cells[12] ? cells[12].innerText.trim() : '';
-        return {row: rows[i], m: m};
-      }
-    }
-    return null;
-  }
-  window.V56_saveOne = async function(id){
-    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
-    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
-    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟\nهنبعت للشيت وبعدين هنتأكد من الجدول نفسه.')) return;
-    var btn = document.querySelector('button[onclick*="'+id+'"]');
-    if(btn){ btn.disabled=true; btn.textContent='⏳ بيبعت للشيت...'; }
-    // 1) ابعت بـ no-cors - دي الطريقة الوحيدة اللي بتعدي من Apps Script
+    var row=rowFromCard(a);
+    if(!row) return alert('الكارت ده مفيهوش رقم صف - سجله تاني من الكاميرا عشان ياخد صفه الصح');
+    // اقفل كل زراير الحفظ لحد ما يخلص - دي اللي كانت بتلخبط المناديب
+    busy=true;
     try{
-      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:a.sheet, sheet:a.sheet, last7:a.last7, client:a.client})});
-    }catch(e){}
-    if(btn) btn.textContent='⏳ بنتأكد من الشيت...';
-    // 2) حدث الشيت واتأكد من عمود M في الجدول
-    try{ if(window.forceRefresh) await window.forceRefresh(); }catch(e){}
-    await new Promise(function(r){ setTimeout(r, 3000); });
-    try{ if(window.forceRefresh) await window.forceRefresh(); }catch(e){}
-    await new Promise(function(r){ setTimeout(r, 1000); });
-    var found = findRowInTable(String(a.phone||''), String(a.last7||''));
-    var isSaved = found && found.m && found.m.indexOf(a.rep)!==-1;
-    if(btn){ btn.disabled=false; btn.textContent='💾 حفظ في M'; }
-    if(!isSaved){
-      alert('❌ متحفظش فعلا في عمود M\nاللي لقيناه في الجدول: '+(found ? ('عمود M = ['+(found.m||'فاضي')+']') : 'الرقم مش لاقيه في الجدول خالص')+'\n\nالأسباب المحتملة:\n1- ورقة الشهر غلط - انت فاتح ورقة '+ (window.currentSheet||'') +' والبوليصة في ورقة '+ (a.sheet||'') +'\n2- رابط الشيت WEB_APP_URL قديم\n3- سكربت جوجل مفيهوش action اسمها saveToM\n\nهتفضل في الأرشيف زي ما هي.');
-      return;
-    }
-    a.savedToSheet = true;
-    a.savedToMAt = new Date().toLocaleString('ar-EG');
-    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتسجل فعلا - لقينا اسم المندوب في عمود M في الجدول: '+found.m);
-  };
-  window.V55_saveOne = window.V56_saveOne;
-  window.V54_saveOne = window.V56_saveOne;
-  window.V53_saveOne = window.V56_saveOne;
-  window.V18_saveOneToM = window.V56_saveOne;
-
-  // سلة الحذف - زي ما هي
-  window.V55_deleteOne = window.V55_deleteOne || async function(id){
-    if(!confirm('تمسح البوليصة دي من الأرشيف؟')) return;
-    window.archiveData = window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
-    try{ if(window.V19_dbDelete) await window.V19_dbDelete(id); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-  };
-  window.deleteArchiveOne = window.V55_deleteOne;
-
-  // زرار تشخيص - دوس عليه وابعتلي اللي هيطلع
-  window.V56_diag = function(){
-    alert('التشخيص:\nWEB_APP_URL = '+(window.WEB_APP_URL||'مش موجود')+'\nالورقة المفتوحة = '+(window.currentSheet||'مش موجود')+'\nعدد الأرشيف = '+(window.archiveData||[]).length+'\n\nلو WEB_APP_URL فاضي أو قديم، دي المشكلة - الشيت مش بيوصله حاجة أصلا.');
-  };
-  setTimeout(function(){
-    if(document.getElementById('v56DiagBtn')) return;
-    var sec = document.getElementById('archive');
-    if(!sec) return;
-    var b = document.createElement('button');
-    b.id='v56DiagBtn'; b.textContent='🔍 تشخيص ليه مش بيسجل في M';
-    b.style.cssText='padding:10px 14px;border:0;border-radius:10px;background:#38bdf8;color:#fff;font-weight:700;cursor:pointer;margin:8px 4px';
-    b.onclick = window.V56_diag;
-    sec.prepend(b);
-  }, 1200);
-  console.log('V56 ready');
-})();
-</script>
-  <script>
-// V57 - الأرشيف يحفظ بنفس طريقة OCR: بالصف مش بالرقم
-(function(){
-  // 1) لاقي رقم الصف من بيانات الشيت اللي محملة فعلا
-  function findRowFor(a){
-    // جرب كل الدوال المتاحة للبحث في الشيت
-    try{
-      if(window.getMatchesForLast7){
-        var arr = window.getMatchesForLast7(a.last7 || String(a.phone||'').slice(-7));
-        if(arr && arr.length) return arr[0].row || arr[0].sheetRow || arr[0].Row || null;
-      }
-    }catch(e){}
-    try{
-      if(window.sheetRows){
-        var r = window.sheetRows.find(function(x){ return String(x.phone||x.full||'').indexOf(a.last7)!==-1; });
-        if(r) return r.row || r.sheetRow || null;
-      }
-    }catch(e){}
-    // دور في الجدول نفسه - الصف رقم i+1
-    var rows = document.querySelectorAll('table tr');
-    for(var i=0;i<rows.length;i++){
-      var t = rows[i].innerText||'';
-      if(t.indexOf(String(a.phone||''))!==-1 || (a.last7 && t.indexOf(a.last7)!==-1)) return i+1;
-    }
-    return null;
-  }
-
-  // 2) حفظ واحد من الأرشيف - بنفس طريقة OCR
-  window.V57_saveOne = async function(id){
-    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
-    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
-    if(!confirm('تحفظ '+a.phone+' - '+a.rep+' في عمود M؟\nهنحفظ بالصف زي زرار OCR بالظبط.')) return;
-    var row = findRowFor(a);
-    var payload;
-    if(row){
-      // موجود في الشيت - احفظ بالصف زي OCR
-      payload = {action:"assignRepByRow", row: row, repName: a.rep, phone: a.phone, sheetName: window.currentSheet, sheet: window.currentSheet};
-    } else {
-      // مش موجود - ده رقم جديد - احفظه بـ saveToM
-      payload = {action:"saveToM", phone: a.phone, rep: a.rep, sheetName: window.currentSheet, sheet: window.currentSheet, last7: a.last7, client: a.client};
-    }
-    try{
-      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify(payload)});
-    }catch(e){}
-    // علم إنه اتحفظ وفضل في الأرشيف - زي ما طلبت قبل كده
-    a.savedToSheet = true;
-    a.savedToMAt = new Date().toLocaleString('ar-EG');
-    a.sheetRow = row;
-    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتبعت للشيت '+(row ? 'بالصف رقم '+row+' زي OCR' : 'كبوليصة جديدة')+'\nاستنى 5 ثواني ودوس تحديث، هتلاقي عمود M بقى فيه '+a.rep);
-    try{ if(window.forceRefresh) setTimeout(function(){ window.forceRefresh(); }, 2000); }catch(e){}
-  };
-  // خلي كل زراير الأرشيف القديمة تنادي الجديد
-  window.V56_saveOne = window.V57_saveOne;
-  window.V55_saveOne = window.V57_saveOne;
-  window.V54_saveOne = window.V57_saveOne;
-  window.V53_saveOne = window.V57_saveOne;
-  window.V18_saveOneToM = window.V57_saveOne;
-
-  // 3) حفظ الكل من الأرشيف - واحد واحد بالصف زي OCR
-  window.V57_saveAll = async function(){
-    var list = [...(window.archiveData||[])];
-    if(!list.length) return alert('الأرشيف فاضي');
-    if(!confirm('هتحفظ '+list.length+' بوليصة في M بالصف زي OCR؟\nكلهم هيفضلوا في الأرشيف.')) return;
-    for(var a of list){
-      var row = findRowFor(a);
-      var p = row ? {action:"assignRepByRow", row:row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet}
-                  : {action:"saveToM", phone:a.phone, rep:a.rep, sheetName:window.currentSheet, sheet:window.currentSheet, last7:a.last7, client:a.client};
-      try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify(p)}); }catch(e){}
-      a.savedToSheet = true; a.savedToMAt = new Date().toLocaleString('ar-EG'); a.sheetRow = row;
-      try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-      await new Promise(function(r){ setTimeout(r, 300); });
-    }
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتبعت '+list.length+' للشيت بالصف زي OCR - دوس تحديث وهتلاقيهم في عمود M');
-    try{ if(window.forceRefresh) window.forceRefresh(); }catch(e){}
-  };
-  window.V18_saveAllToM = window.V57_saveAll;
-  window.V51_save = window.V57_saveAll;
-  window.V50_saveFilteredToM = window.V57_saveAll;
-
-  // 4) سلة الحذف في الكارت - تفضل زي ما هي
-  window.V55_deleteOne = window.V55_deleteOne || async function(id){
-    if(!confirm('تمسح البوليصة دي من الأرشيف؟')) return;
-    window.archiveData = window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
-    try{ if(window.V19_dbDelete) await window.V19_dbDelete(id); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-  };
-  window.deleteArchiveOne = window.V55_deleteOne;
-  console.log('V57 ready - archive saves by row like OCR');
-})();
-</script>
-  <script>
-// V58 - الأرشيف يستخدم نفس رقم الصف بتاع OCR بالظبط - مفيش تخمين من الجدول
-(function(){
-  // هات الصف الصح من نفس مصدر OCR
-  function getRealMatches(a){
-    var last7 = a.last7 || String(a.phone||'').slice(-7);
-    try{
-      if(window.getMatchesForLast7) return window.getMatchesForLast7(last7) || [];
-    }catch(e){}
-    return [];
-  }
-
-  window.V58_saveOne = async function(id){
-    var a = (window.archiveData||[]).find(function(x){ return String(x.id)===String(id); });
-    if(!a) return alert('مش لاقي البوليصة - دوس إعادة تحميل الأرشيف');
-
-    // 1) مهم جدا: حمل أرقام الشيت الأول - من غيرها رقم الصف هيبقى غلط
-    try{
-      if(window.loadSheetPhones) await window.loadSheetPhones(true);
-    }catch(e){}
-    await new Promise(function(r){ setTimeout(r, 600); });
-
-    var matches = getRealMatches(a);
-
-    // 2) لو مش موجود في الشيت - سجله كجديد
-    if(!matches.length){
-      if(!confirm('الرقم '+a.phone+' مش لاقيه في ورقة '+window.currentSheet+'\nهسجله كبوليصة جديدة في M؟')) return;
-      try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:window.currentSheet, sheet:window.currentSheet, last7:a.last7, client:a.client})}); }catch(e){}
+      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet})});
       a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG');
       try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
       if(window.renderArchive) window.renderArchive();
-      alert('✅ اتبعت كجديد - استنى ودوس تحديث');
-      return;
-    }
-
-    // 3) لو متكرر - اختار الصف الصح زي الكاميرا، متبعتش أول واحد وخلاص
-    var chosen = matches[0];
-    if(matches.length>1){
-      var txt = matches.map(function(p,i){ return (i+1)+') صف '+p.row+' - '+(p.client||'')+' - '+p.full; }).join('\n');
-      var sel = prompt('الرقم ده متكرر '+matches.length+' مرة - اكتب رقم الاختيار (1 لـ '+matches.length+'):\n'+txt, '1');
-      var idx = parseInt(sel||'1')-1;
-      if(idx<0 || idx>=matches.length) return alert('اختيار غلط');
-      chosen = matches[idx];
-    }
-    if(!confirm('هسجل '+a.rep+' في صف '+chosen.row+' - عميل '+(chosen.client||'')+' ؟\nده نفس الصف اللي OCR كان هيسجله.')) return;
-
-    // 4) ابعت بنفس صيغة OCR بالظبط
-    try{
-      await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:chosen.row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet})});
-    }catch(e){}
-    a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG'); a.sheetRow=chosen.row;
-    try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتبعت للشيت - صف '+chosen.row+' - عميل '+(chosen.client||'')+'\nاستنى 5 ثواني ودوس تحديث، وهتلاقي عمود M في الصف ده فيه '+a.rep);
-    try{ if(window.forceRefresh) setTimeout(function(){ window.forceRefresh(); }, 3000); }catch(e){}
+      alert('✅ اتسجل '+a.rep+' في صف '+row+' بس - دوس تحديث وهتلاقيه في عمود M');
+    }finally{ busy=false; }
   };
-  // خلي كل الزراير القديمة تنادي الجديد
-  window.V57_saveOne = window.V58_saveOne;
-  window.V56_saveOne = window.V58_saveOne;
-  window.V55_saveOne = window.V58_saveOne;
-  window.V18_saveOneToM = window.V58_saveOne;
+  window.V18_saveOneToM=window.V59_saveOne;
+  window.V53_saveOne=window.V59_saveOne;
+  window.V54_saveOne=window.V59_saveOne;
+  window.V55_saveOne=window.V59_saveOne;
+  window.V56_saveOne=window.V59_saveOne;
+  window.V57_saveOne=window.V59_saveOne;
+  window.V58_saveOne=window.V59_saveOne;
 
-  // حفظ الكل - بنفس الطريقة، واحد واحد بالصف الصح
-  window.V58_saveAll = async function(){
-    var list = [...(window.archiveData||[])];
-    if(!list.length) return alert('الأرشيف فاضي');
-    try{ if(window.loadSheetPhones) await window.loadSheetPhones(true); }catch(e){}
-    await new Promise(function(r){ setTimeout(r, 600); });
-    if(!confirm('هحفظ '+list.length+' بوليصة بالصف الصح زي OCR؟')) return;
-    for(var a of list){
-      var m = getRealMatches(a);
-      if(m.length===1){
-        try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"assignRepByRow", row:m[0].row, repName:a.rep, phone:a.phone, sheetName:window.currentSheet, sheet:window.currentSheet})}); }catch(e){}
-        a.sheetRow=m[0].row;
-      } else if(!m.length){
-        try{ await fetch(window.WEB_APP_URL,{method:'POST',mode:'no-cors',body:JSON.stringify({action:"saveToM", phone:a.phone, rep:a.rep, sheetName:window.currentSheet, sheet:window.currentSheet, last7:a.last7, client:a.client})}); }catch(e){}
-      } else {
-        // متكرر - سيبه ومتسجلوش غلط
-        continue;
-      }
-      a.savedToSheet=true; a.savedToMAt=new Date().toLocaleString('ar-EG');
-      try{ if(window.V19_dbAdd) await window.V19_dbAdd(a); }catch(e){}
-      await new Promise(function(r){ setTimeout(r, 300); });
-    }
-    if(window.renderArchive) window.renderArchive();
-    alert('✅ اتبعت الكل بالصف الصح - المتكرر سيبته عشان تختار صفه بنفسك من الزرار الفردي');
-    try{ if(window.forceRefresh) window.forceRefresh(); }catch(e){}
+  // 4) الكاميرا: متسجلش غير لما تختار المندوب الأول، واقفل الزرار بعد أول دوسة
+  var _oldSaveCam = window.saveCamScansToSheet;
+  window.saveCamScansToSheet = async function(){
+    if(busy) return alert('استنى الحفظ اللي شغال يخلص');
+    busy=true;
+    try{ if(_oldSaveCam) await _oldSaveCam(); }finally{ setTimeout(function(){ busy=false; }, 1500); }
   };
-  window.V18_saveAllToM = window.V58_saveAll;
-  window.V51_save = window.V58_saveAll;
-  console.log('V58 ready - same row as OCR');
+  // 5) سلة حذف في الكارت - من غير زراير زيادة
+  window.V59_deleteOne = async function(id){
+    if(!confirm('تمسح الكارت ده من الأرشيف؟')) return;
+    window.archiveData=window.archiveData.filter(function(x){ return String(x.id)!==String(id); });
+    try{ if(window.V19_dbDelete) await window.V19_dbDelete(id); }catch(e){}
+    if(window.renderArchive) window.renderArchive();
+  };
+  console.log('V59 cleanup ready - one button, one row');
 })();
 </script>
 </body>
