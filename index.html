@@ -3196,5 +3196,113 @@ console.log('V27 pending + month sheet loaded');
   console.log('V61 ready - no auto delete + snapshot');
 })();
 </script>
+  <script>
+// V61b - تعديل على V61: اللي اتسجل يبان + شيل ذاكرة 15 يوم نهائي + فلتر مندوب / يوم
+(function(){
+  // 1) شيل ذاكرة 15 يوم نهائي - من التخزين ومن الشاشة ومن الفولدر العايم
+  function killMemory(){
+    try{
+      localStorage.removeItem('amiaArchiveMemory');
+      localStorage.removeItem('amiaMHistory');
+      localStorage.removeItem('amiaArchive15');
+      localStorage.removeItem('amial_memory');
+    }catch(e){}
+    // أي زرار / صندوق فيه كلمة ذاكرة
+    document.querySelectorAll('button, a, div, span').forEach(function(el){
+      var t = (el.textContent||'').trim();
+      if(t.indexOf('ذاكرة')!==-1 && t.length<60){
+        if(el.tagName==='BUTTON' || el.tagName==='A') el.style.display='none';
+      }
+    });
+    // الفولدر العايم تحت على الشمال - أي عنصر fixed تحت شمال
+    document.querySelectorAll('div, button, a').forEach(function(el){
+      var cs = window.getComputedStyle(el);
+      if(cs.position==='fixed' && cs.bottom!=='auto' && cs.left!=='auto'){
+        var b = parseInt(cs.bottom||'999'); var l = parseInt(cs.left||'999');
+        if(b<120 && l<120 && (el.textContent||'').indexOf('ذاكرة')!==-1) el.style.display='none';
+        // الفولدر الأصفر نفسه - لو فيه 📁 أو 🗂️ وتحت شمال
+        if(b<120 && l<120 && ((el.innerHTML||'').indexOf('📁')!==-1 || (el.innerHTML||'').indexOf('🗂')!==-1)) el.style.display='none';
+      }
+    });
+    var m = document.getElementById('memoryModal'); if(m) m.style.display='none';
+    var v60 = document.getElementById('v60MHistory'); if(v60) v60.remove();
+  }
+  setInterval(killMemory, 1200);
+  killMemory();
+
+  // 2) فلتر مندوب / يوم + حفظ اللي متفلتر بس
+  window.V61b_filter = {rep:'', day:''};
+  function addFilter(){
+    var arch = document.getElementById('archive');
+    if(!arch || document.getElementById('v61bFilter')) return;
+    var div = document.createElement('div');
+    div.id='v61bFilter';
+    div.style.cssText='display:flex;gap:8px;flex-wrap:wrap;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:10px;margin:10px 0';
+    div.innerHTML = '<select id="v61bRep" style="flex:1;padding:9px;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:10px"><option value="">كل المناديب</option></select>'
+      + '<input id="v61bDay" type="date" style="flex:1;padding:9px;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:10px">'
+      + '<button onclick="V61b_applyFilter()" style="padding:9px 14px;border:0;border-radius:10px;background:#38bdf8;color:#fff;font-weight:700;cursor:pointer">🔍 عرض</button>'
+      + '<button onclick="V61b_saveFiltered()" style="padding:9px 14px;border:0;border-radius:10px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer">💾 حفظ اللي ظاهر بس</button>'
+      + '<button onclick="V61b_clearFilter()" style="padding:9px 14px;border:0;border-radius:10px;background:#64748b;color:#fff;cursor:pointer">إظهار الكل</button>';
+    var snap = document.getElementById('v61SnapBox');
+    if(snap) snap.after(div); else arch.prepend(div);
+    // املى المناديب من الأرشيف
+    var reps = [...new Set((window.archiveData||[]).map(function(a){ return a.rep; }).filter(Boolean))];
+    var sel = document.getElementById('v61bRep');
+    reps.forEach(function(r){ var o=document.createElement('option'); o.value=r; o.textContent=r; sel.appendChild(o); });
+  }
+  window.V61b_applyFilter = function(){
+    window.V61b_filter.rep = document.getElementById('v61bRep')?.value||'';
+    var d = document.getElementById('v61bDay')?.value||'';
+    window.V61b_filter.day = d ? d.split('-').reverse().join('/') : ''; // 2026-12-27 -> 27/12/2026
+    if(window.renderArchive) window.renderArchive();
+  };
+  window.V61b_clearFilter = function(){
+    window.V61b_filter = {rep:'', day:''};
+    var r=document.getElementById('v61bRep'); if(r) r.value='';
+    var d=document.getElementById('v61bDay'); if(d) d.value='';
+    if(window.renderArchive) window.renderArchive();
+  };
+  window.V61b_saveFiltered = async function(){
+    var list = (window.archiveData||[]).filter(function(a){
+      if(window.V61b_filter.rep && a.rep!==window.V61b_filter.rep) return false;
+      if(window.V61b_filter.day && (a.date||'')!==window.V61b_filter.day) return false;
+      return !a.savedToSheet;
+    });
+    if(!list.length) return alert('مفيش حاجة ظاهرة ولسه مش متسجلة - غير الفلتر أو اختار الكل');
+    if(!confirm('هحفظ '+list.length+' بوليصة اللي ظاهرة في M؟')) return;
+    for(var a of list){ await window.V61_saveOne(a.id); await new Promise(function(r){ setTimeout(r, 400); }); }
+  };
+
+  // 3) ارسم الأرشيف - اللي اتسجل يبان - مع الفلتر - وغطي على كل دوال الرسم
+  function drawArchive(){
+    var grid = document.getElementById('archiveGrid') || document.querySelector('#archive [id*="Grid"]');
+    // لو ملقيتش الجريد، دور على الديف اللي فيه رسالة "لسه مفيش"
+    if(!grid){
+      var all = document.querySelectorAll('#archive div');
+      for(var i=0;i<all.length;i++){ if((all[i].textContent||'').indexOf('لسه مفيش')!==-1){ grid=all[i]; break; } }
+    }
+    if(!grid) return;
+    var list = [...(window.archiveData||[])];
+    // الفلتر - مندوب / يوم
+    if(window.V61b_filter.rep) list = list.filter(function(a){ return a.rep===window.V61b_filter.rep; });
+    if(window.V61b_filter.day) list = list.filter(function(a){ return (a.date||'')===window.V61b_filter.day || (a.dateStr||'')===window.V61b_filter.day; });
+    if(!list.length){ grid.innerHTML='<p style="text-align:center;color:#94a3b8;padding:20px">مفيش حاجة بالفلتر ده - دوس إظهار الكل</p>'; return; }
+    grid.innerHTML = list.map(function(a){
+      return '<div style="background:#0f172a;border:1px solid '+(a.savedToSheet?'#22c55e':'#334155')+';border-radius:12px;padding:10px">'
+        + '<b>'+(a.client||'بدون اسم')+'</b><br><small>📞 '+(a.phone||'')+' - 👤 '+(a.rep||'')+' - 📅 '+(a.date||'')+'</small><br>'
+        + '<span style="font-size:12px;color:'+(a.savedToSheet?'#22c55e':'#f59e0b')+'">'+(a.savedToSheet?'✅ اتسجل في M - موجود لحد ما تمسحه':'⏳ لسه مش متسجل')+'</span><br>'
+        + '<div style="display:flex;gap:6px;margin-top:8px">'
+        + '<button onclick="V61_saveOne(\''+a.id+'\')" style="flex:1;padding:8px;border:0;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer">💾 حفظ في M</button>'
+        + '<button onclick="V61_deleteOne(\''+a.id+'\')" style="padding:8px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;cursor:pointer">🗑️</button>'
+        + '</div></div>';
+    }).join('');
+  }
+  window.renderArchive = drawArchive;
+  window.renderArchiveList = drawArchive;
+  setTimeout(function(){ addFilter(); drawArchive(); }, 900);
+  setInterval(function(){ if(document.getElementById('v61bFilter')) return; addFilter(); }, 2000);
+  console.log('V61b ready');
+})();
+</script>
 </body>
 </html>
